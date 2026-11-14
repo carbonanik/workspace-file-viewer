@@ -35,7 +35,7 @@ Build a VSIX for local installation:
 
 ```bash
 npm run package:vsix
-code --install-extension workspace-file-viewer-0.1.1.vsix
+code --install-extension workspace-file-viewer-0.1.2.vsix
 ```
 
 Set a real, unique `publisher` in `package.json` before publishing to the Marketplace.

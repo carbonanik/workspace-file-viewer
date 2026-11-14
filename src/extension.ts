@@ -23,8 +23,8 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
     const stat=await vscode.workspace.fs.stat(doc.uri);
     const cfg=vscode.workspace.getConfiguration('workspaceViewer');
     previewLimit(stat.size,cfg.get<number>('maxFileMB',25));
-    const data=await vscode.workspace.fs.readFile(doc.uri);
     if(adapter.extensions.includes('.pdf')){await panel.webview.postMessage({type:'pdfInit',name});return;}
+    const data=await vscode.workspace.fs.readFile(doc.uri);
     const preview=await adapter.parse(data,name,{maxRows:cfg.get('maxRows',1500),maxArchiveEntries:cfg.get('maxArchiveEntries',2000)});
     if(!closed)await panel.webview.postMessage({type:'preview',preview});
    }catch(err){if(!closed)await panel.webview.postMessage({type:'error',message:err instanceof Error?err.message:String(err)});}
