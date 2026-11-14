@@ -1,0 +1,56 @@
+{
+  "name": "workspace-file-viewer",
+  "displayName": "Workspace File Viewer",
+  "description": "Read-only previews of office, data, archive, email, calendar and SQLite files inside VS Code.",
+  "version": "0.1.1",
+  "publisher": "local-dev",
+  "private": true,
+  "license": "MIT",
+  "engines": { "vscode": "^1.96.0" },
+  "categories": ["Other", "Visualization", "Data Science"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onCustomEditor:workspaceViewer.preview", "onCommand:workspaceViewer.openPreview"],
+  "contributes": {
+    "commands": [{"command":"workspaceViewer.openPreview","title":"Workspace Viewer: Open Preview","icon":"$(preview)"}],
+    "menus": {"explorer/context": [{"command":"workspaceViewer.openPreview","group":"navigation@9"}]},
+    "customEditors": [{"viewType":"workspaceViewer.preview","displayName":"Workspace File Viewer","selector":[
+      {"filenamePattern":"*.pdf"},{"filenamePattern":"*.csv"},{"filenamePattern":"*.tsv"},
+      {"filenamePattern":"*.xlsx"},{"filenamePattern":"*.xls"},{"filenamePattern":"*.xlsm"},
+      {"filenamePattern":"*.docx"},{"filenamePattern":"*.pptx"},
+      {"filenamePattern":"*.zip"},{"filenamePattern":"*.eml"},{"filenamePattern":"*.ics"},
+      {"filenamePattern":"*.sqlite"},{"filenamePattern":"*.sqlite3"},{"filenamePattern":"*.db"}
+    ],"priority":"default"}],
+    "configuration": {"title":"Workspace File Viewer","properties":{
+      "workspaceViewer.maxFileMB":{"type":"number","default":25,"minimum":1,"maximum":200,"description":"Maximum file size to load into a preview (MB)."},
+      "workspaceViewer.maxRows":{"type":"number","default":1500,"minimum":100,"maximum":10000,"description":"Maximum spreadsheet/database rows to preview per table."},
+      "workspaceViewer.maxArchiveEntries":{"type":"number","default":2000,"minimum":50,"maximum":10000,"description":"Maximum ZIP entries to list."}
+    }}
+  },
+  "scripts": {
+    "build":"node esbuild.mjs",
+    "watch":"node esbuild.mjs --watch",
+    "check":"tsc --noEmit",
+    "test":"tsx --test test/*.test.ts",
+    "package:vsix":"npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "exceljs":"^4.4.0",
+    "jszip":"^3.10.1",
+    "mammoth":"^1.10.0",
+    "papaparse":"^5.5.3",
+    "postal-mime":"^2.7.2",
+    "sql.js":"^1.13.0",
+    "xlsx":"^0.18.5",
+    "pdfjs-dist":"^5.4.0"
+  },
+  "devDependencies": {
+    "@types/node":"^22.0.0",
+    "@types/papaparse":"^5.3.16",
+    "@types/sql.js":"^1.4.9",
+    "@types/vscode":"^1.96.0",
+    "@vscode/vsce":"^3.6.0",
+    "esbuild":"^0.25.0",
+    "tsx":"^4.20.0",
+    "typescript":"^5.8.0"
+  }
+}

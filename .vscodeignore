@@ -1,0 +1,8 @@
+src/**
+test/**
+.vscode/**
+.github/**
+*.md
+!README.md
+*.vsix
+node_modules/**
