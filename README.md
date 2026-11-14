@@ -1,12 +1,13 @@
 # Workspace File Viewer — VS Code extension MVP
 
-A modular, **read-only** VS Code file previewer for office documents, spreadsheets, presentations, PDFs, ZIP archives, email, calendars, and SQLite databases.
+A modular, **read-only** VS Code file previewer for office documents, spreadsheets, presentations, PDFs, TrueType fonts, ZIP archives, email, calendars, and SQLite databases.
 
 ## Supported formats (implemented)
 
 | File types | Preview | Limitations |
 |---|---|---|
 | `.pdf` | Page-by-page canvas render with zoom and navigation | No text selection or annotations yet |
+| `.ttf` | Editable sample text, size control (12–120 px), character samples, and specimens at seven sizes | Browser-supported TrueType fonts only; no glyph map or font editing |
 | `.csv`, `.tsv` | Grid, sheet search | Preview capped, delimiter/data typing basic |
 | `.xlsx`, `.xls`, `.xlsm` | Sheet grid | Cell values only; no charts/formatting; macros never run |
 | `.docx` | Extracted document text | No exact layout or pictures |
@@ -35,7 +36,7 @@ Build a VSIX for local installation:
 
 ```bash
 npm run package:vsix
-code --install-extension workspace-file-viewer-0.1.2.vsix
+code --install-extension workspace-file-viewer-0.1.6.vsix
 ```
 
 Set a real, unique `publisher` in `package.json` before publishing to the Marketplace.
@@ -51,13 +52,16 @@ src/
     html.ts             Nonced CSP-protected webview shell
   adapters/
     pdf.ts              PDF routing (viewer renders with PDF.js)
+    fonts.ts            TrueType validation and local font data
     spreadsheets.ts     CSV/TSV, XLSX/XLS/XLSM
     documents.ts        DOCX text and PPTX text
     other.ts            ZIP, EML, ICS
     database.ts         SQLite read-only in-memory tables
     index.ts            Register available formats
   webview/
-    main.ts             Shared UI, PDF.js renderer, search, grid and navigation
+    main.ts             Shared UI, search, grid and navigation
+    font.ts             TrueType sample text and size previews
+    pdf.ts              Dedicated PDF.js viewer and loading timings
     styles.css          VS Code theme-compatible styles
 ```
 
@@ -76,7 +80,8 @@ src/
 - Extension parses documents in the extension host. A crafted file or CPU-expensive parser can still hang the host; migrate high-risk parsers to cancellable isolated worker processes before wide distribution.
 - Size cap defaults to 25 MB, rows to 1,500, ZIP entries to 2,000. Large data is deliberately truncated for preview.
 - SQLite is opened in memory so writes do not modify the original file.
-- PDF is transferred to webview as base64 to keep workspace access restricted; consider chunked transport for larger files.
+- PDFs load directly from a VS Code webview resource URL after the file size check; resource access is restricted to the PDF’s containing directory and bundled viewer assets. Other format parsers initialize only when used. PDF.js workers, character maps, fonts, and image decoders ship locally.
+- PDF loading timings (`workerReadyMs`, `viewerStartupMs`, `documentReadyMs`, `firstPageMs`, and `navigationToFirstPageMs`) appear in the webview developer console under `[Workspace Viewer PDF]`. Use **Developer: Open Webview Developer Tools** to inspect them. Document and first-page timings start at the open message; viewer startup and navigation-to-first-page timings start at webview navigation. Extension activation is excluded. Matching PDF.js compatibility builds are used for the VS Code Chromium runtime. The worker is fetched into a JavaScript blob and must complete its ready handshake before PDF.js opens a document; `workerMode` should be `web-worker`. Hidden previews retain their context so switching tabs does not reinitialize PDF.js. Format parsers ship in separate bundles to keep activation lightweight.
 - Legacy XLS parsing is provided by `xlsx` 0.18.5. That package version has known advisories; **replace it with a maintained/audited parser before public release**. Do not open untrusted legacy `.xls` files with this prototype.
 - `npm install`, `npm run check`, `npm test`, and manual F5 testing are required before distribution. No guarantee of pixel fidelity.
 

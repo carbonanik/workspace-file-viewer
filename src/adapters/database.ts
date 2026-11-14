@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 const initSqlJs = require('./sql-wasm.js') as typeof import('sql.js');
 let engine:Promise<Awaited<ReturnType<typeof initSqlJs>>>|undefined;
-function sqlEngine(){return engine??=initSqlJs({wasmBinary:readFileSync(join(__dirname,'sql-wasm.wasm'))});}
+function sqlEngine(){return engine??=initSqlJs({wasmBinary:new Uint8Array(readFileSync(join(__dirname,'sql-wasm.wasm'))).buffer});}
 export const databaseAdapter:Adapter={extensions:['.sqlite','.sqlite3','.db'],async parse(data,name,ctx){
  if(Buffer.from(data.slice(0,16)).toString('utf8')!=='SQLite format 3\0')throw new Error('This .db file is not a SQLite database.');
  const SQL=await sqlEngine();const db=new SQL.Database(data);

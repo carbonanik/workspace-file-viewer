@@ -1,4 +1,4 @@
-export type PreviewKind = 'pdf' | 'table' | 'document' | 'slides' | 'archive' | 'email' | 'calendar' | 'database';
+export type PreviewKind = 'pdf' | 'font' | 'table' | 'document' | 'slides' | 'archive' | 'email' | 'calendar' | 'database';
 export interface TableData { name: string; columns: string[]; rows: string[][]; totalRows?: number; truncated?: boolean; }
 export interface Preview {
   kind: PreviewKind;
@@ -7,6 +7,7 @@ export interface Preview {
   description?: string;
   notice?: string;
   text?: string;
+  font?: {base64:string};
   tables?: TableData[];
   slides?: { number:number; text:string }[];
   entries?: {name:string;size:number;directory:boolean}[];

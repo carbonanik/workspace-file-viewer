@@ -1,12 +1,12 @@
-import * as pdfjs from 'pdfjs-dist';
 import type {Preview,TableData} from '../core/types';
+import {renderFont} from './font';
 declare const acquireVsCodeApi:()=>{postMessage(m:unknown):void};
-declare global {interface Window {__PDF_WORKER__:string;}}
 const vscode=acquireVsCodeApi();
 const root=document.getElementById('app')!;
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string):HTMLElementTagNameMap[K]{const v=document.createElement(tag);if(cls)v.className=cls;if(text!==undefined)v.textContent=text;return v;}
 function add(parent:HTMLElement,...nodes:HTMLElement[]){parent.append(...nodes);}
-function clear(){root.replaceChildren();}
+let disposePreview:(()=>void)|undefined;
+function clear(){disposePreview?.();disposePreview=undefined;root.replaceChildren();}
 function toolbar(title:string,sub:string,search=false):{bar:HTMLElement;body:HTMLElement;query?:HTMLInputElement}{
  clear();const bar=el('header','toolbar');const info=el('div','header-text');add(info,el('strong','title',title),el('span','subtitle',sub));bar.append(info);
  let query:HTMLInputElement|undefined;
@@ -29,6 +29,7 @@ function tabbed(body:HTMLElement,tables:TableData[],search?:HTMLInputElement){
 }
 function preview(p:Preview){
  const {body,query}=toolbar(p.title,p.format+' · Read-only preview',p.kind==='table'||p.kind==='database');note(body,p.notice);
+ if(p.kind==='font'){disposePreview=renderFont(body,p.font);return;}
  if(p.kind==='table'||p.kind==='database'){tabbed(body,p.tables??[],query);return;}
  if(p.kind==='document'){body.append(el('article','document',p.text||'[Empty document]'));return;}
  if(p.kind==='slides'){const slides=p.slides??[];const nav=el('div','slide-list');const content=el('section','slide');add(body,nav,content);let current=0;function render(){content.replaceChildren();if(!slides.length){empty(content,'No slides found.');return;}const s=slides[current];add(content,el('span','muted',`Slide ${s.number} of ${slides.length}`),el('div','slide-text',s.text||'[No extractable text]'));Array.from(nav.children).forEach((b,i)=>b.classList.toggle('selected',i===current));}slides.forEach((s,i)=>{const b=el('button','slide-chip',String(s.number));b.onclick=()=>{current=i;render();};nav.append(b);});render();return;}
@@ -38,19 +39,5 @@ function preview(p:Preview){
 }
 function humanSize(n:number){return n<1024?`${n} B`:n<1024**2?`${(n/1024).toFixed(1)} KB`:`${(n/1024**2).toFixed(1)} MB`;}
 function showError(error:string){const {body}=toolbar('Preview unavailable','Unable to open file');body.append(el('div','error',error));}
-async function renderPdf(name:string,base64:string){
- try{
-  const {body}=toolbar(name,'PDF · Read-only preview');
-  const spinner=el('div','loading','Opening PDF…');body.append(spinner);
-  pdfjs.GlobalWorkerOptions.workerSrc=window.__PDF_WORKER__;
-  const decoded=atob(base64);const data=new Uint8Array(decoded.length);for(let i=0;i<decoded.length;i++)data[i]=decoded.charCodeAt(i);
-  const doc=await pdfjs.getDocument({data,enableXfa:false,isEvalSupported:false}).promise;
-  spinner.remove();const controls=el('div','pdf-controls');const prev=el('button','button','Previous');const next=el('button','button','Next');const label=el('span','muted');const zoom=el('select','zoom');for(const scale of [0.75,1,1.25,1.5,2]){const o=el('option');o.value=String(scale);o.textContent=`${Math.round(scale*100)}%`;if(scale===1.25)o.selected=true;zoom.append(o);}add(controls,prev,label,next,zoom);
-  const canvas=el('canvas','pdf-canvas');const wrap=el('div','pdf-stage');wrap.append(canvas);add(body,controls,wrap);
-  let pageNumber=1;let running=false;let pending=false;
-  async function draw(){if(running){pending=true;return;}running=true;try{const page=await doc.getPage(pageNumber);const scale=Number(zoom.value);const viewport=page.getViewport({scale});canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height);const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas context unavailable');await page.render({canvas,canvasContext:ctx,viewport}).promise;label.textContent=`Page ${pageNumber} / ${doc.numPages}`;prev.disabled=pageNumber<=1;next.disabled=pageNumber>=doc.numPages;}finally{running=false;if(pending){pending=false;void draw();}}}
-  prev.onclick=()=>{pageNumber=Math.max(1,pageNumber-1);void draw();};next.onclick=()=>{pageNumber=Math.min(doc.numPages,pageNumber+1);void draw();};zoom.onchange=()=>void draw();await draw();
- }catch(err){showError(err instanceof Error?err.message:String(err));}
-}
-window.addEventListener('message',(event:MessageEvent)=>{const m=event.data;if(!m||typeof m.type!=='string')return;if(m.type==='preview')preview(m.preview as Preview);else if(m.type==='error')showError(String(m.message));else if(m.type==='pdfInit')vscode.postMessage({type:'pdfRequest'});else if(m.type==='pdfData')void renderPdf(String(m.name),String(m.data));});
+window.addEventListener('message',(event:MessageEvent)=>{const m=event.data;if(!m||typeof m.type!=='string')return;if(m.type==='preview')preview(m.preview as Preview);else if(m.type==='error')showError(String(m.message));});
 vscode.postMessage({type:'ready'});

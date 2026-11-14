@@ -1,14 +1,20 @@
 import esbuild from 'esbuild';
-import { mkdir, copyFile } from 'node:fs/promises';
+import { mkdir, copyFile, cp } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 const watch = process.argv.includes('--watch');
 await mkdir('dist', {recursive:true});
 const host = {
- entryPoints:['src/extension.ts'],outfile:'dist/extension.js',bundle:true,platform:'node',format:'cjs',target:'node20',sourcemap:true,
- external:['vscode','./sql-wasm.js'],logLevel:'info'
+ entryPoints:{extension:'src/extension.ts',spreadsheets:'src/adapters/spreadsheets.ts',documents:'src/adapters/documents.ts',other:'src/adapters/other.ts',database:'src/adapters/database.ts'},outdir:'dist',bundle:true,platform:'node',format:'cjs',target:'node20',sourcemap:true,
+ external:['vscode','./sql-wasm.js'],logLevel:'info',
+ plugins:[{name:'defer-format-parsers',setup(build){
+  // Keep heavy format parsers out of the extension activation bundle entirely.
+  build.onResolve({filter:/^\.\/(spreadsheets|documents|other|database)$/},args=>{
+   if(args.kind==='dynamic-import' && /[/\\]adapters[/\\]index\.ts$/.test(args.importer))return {path:args.path+'.js',external:true};
+  });
+ }}]
 };
 const browser = {
- entryPoints:['src/webview/main.ts'],outfile:'dist/viewer.js',bundle:true,platform:'browser',format:'iife',target:'es2022',sourcemap:true,
+ entryPoints:{viewer:'src/webview/main.ts',pdfViewer:'src/webview/pdf.ts'},outdir:'dist',minify:true,bundle:true,platform:'browser',format:'iife',target:'es2022',sourcemap:true,
  logLevel:'info'
 };
 if (watch) {
@@ -16,9 +22,12 @@ if (watch) {
  await Promise.all(contexts.map(c=>c.watch()));
 } else await Promise.all([esbuild.build(host),esbuild.build(browser)]);
 await copyFile('src/webview/styles.css','dist/styles.css');
-const worker='node_modules/pdfjs-dist/build/pdf.worker.min.mjs';
+const worker='node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs';
 const sqlRuntime='node_modules/sql.js/dist/sql-wasm.js';
 const sqlWasm='node_modules/sql.js/dist/sql-wasm.wasm';
 if(existsSync(sqlRuntime)) await copyFile(sqlRuntime,'dist/sql-wasm.js');
 if(existsSync(sqlWasm)) await copyFile(sqlWasm,'dist/sql-wasm.wasm');
 if (existsSync(worker)) await copyFile(worker,'dist/pdf.worker.min.mjs');
+
+for(const directory of ['cmaps','standard_fonts','wasm']) await cp(`node_modules/pdfjs-dist/${directory}`,`dist/pdfjs/${directory}`,{recursive:true});
+await copyFile('node_modules/pdfjs-dist/LICENSE','dist/pdfjs/LICENSE');
