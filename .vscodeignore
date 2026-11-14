@@ -3,7 +3,7 @@ test/**
 .vscode/**
 .github/**
 *.md
-!README.md
+scripts/**
 *.vsix
 node_modules/**
 test-file/**

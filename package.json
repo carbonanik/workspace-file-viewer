@@ -3,7 +3,7 @@
   "displayName": "Workspace File Viewer",
   "icon": "resources/icon.png",
   "description": "Read-only previews of office, data, archive, email, calendar, TrueType font and SQLite files inside VS Code.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "publisher": "local-dev",
   "private": true,
   "license": "MIT",
@@ -25,7 +25,7 @@
       {
         "command": "workspaceViewer.openPreview",
         "title": "Workspace Viewer: Open Preview",
-        "icon": "resources/icon.png"
+        "icon": "resources/icon-small.png"
       }
     ],
     "menus": {
@@ -125,7 +125,7 @@
     "watch": "node esbuild.mjs --watch",
     "check": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
-    "package:vsix": "npm run build && vsce package --no-dependencies --no-rewrite-relative-links"
+    "package:vsix": "npm run build && node scripts/package-vsix.mjs"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

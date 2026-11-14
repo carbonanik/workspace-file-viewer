@@ -40,10 +40,20 @@ Build a VSIX for local installation:
 
 ```bash
 npm run package:vsix
-code --install-extension workspace-file-viewer-0.1.6.vsix
+code --install-extension workspace-file-viewer-0.1.8.vsix
 ```
 
 Set a real, unique `publisher` in `package.json` before publishing to the Marketplace.
+
+The extension icon is a 256 × 256 PNG with a centered mark and a 24 px transparent margin on each side. Editor tabs and commands use a separate 32 × 32 PNG sized for small controls. These are exports of the supplied artwork.
+
+VS Code's extension details page requires HTTPS images; it cannot display the relative logo path used by this source README. To include the full logo in the installed extension's details, host `resources/logo.png` at a public HTTPS URL and package with:
+
+```bash
+WORKSPACE_VIEWER_LOGO_URL=https://your-host.example/logo.png npm run package:vsix
+```
+
+Packaging generates a separate README for the VSIX. Until a logo URL is configured, that README omits the banner to prevent a broken image. The source README keeps its local logo.
 
 ## Source layout
 
