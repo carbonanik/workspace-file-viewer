@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="resources/logo.png" alt="Workspace File Viewer logo" width="420">
+</p>
+
 # Workspace File Viewer — VS Code extension MVP
 
 A modular, **read-only** VS Code file previewer for office documents, spreadsheets, presentations, PDFs, TrueType fonts, ZIP archives, email, calendars, and SQLite databases.

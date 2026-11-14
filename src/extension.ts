@@ -11,6 +11,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
  openCustomDocument(uri:vscode.Uri):Document{return new Document(uri);}
  async resolveCustomEditor(doc:Document,panel:vscode.WebviewPanel):Promise<void>{
   const isPdf=extensionOf(doc.uri.path)==='.pdf';
+  panel.iconPath=vscode.Uri.joinPath(this.context.extensionUri,'resources','icon.png');
   // VS Code authorizes descendants of resource roots, not the root URI itself.
   panel.webview.options={enableScripts:true,localResourceRoots:[vscode.Uri.joinPath(this.context.extensionUri,'dist'),...(isPdf?[vscode.Uri.joinPath(doc.uri,'..')]:[])]};
   let ready=false;let closed=false;
