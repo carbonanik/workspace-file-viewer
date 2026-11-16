@@ -120,35 +120,65 @@ export function renderSlides(body:HTMLElement,bar:HTMLElement,presentation:Prese
  button('−',()=>setZoom((zoom||fitScale())/1.2),'Zoom out (Ctrl+-)');const zoomLabel=button('Fit',()=>setZoom(0),'Fit slide (Ctrl+0)');button('+',()=>setZoom((zoom||fitScale())*1.2),'Zoom in (Ctrl++)');
  const notesButton=button('Notes',()=>{notes=!notes;update();});const textButton=button('Text',()=>{textMode=!textMode;update();});
  const exportButton=button('Save PNG',()=>{void exportPng(false);});const copyButton=button('Copy PNG',()=>{void exportPng(true);});controls.append(status);
+ let presenting=false,nativePresentation=false;
+ const presentButton=button('Present',()=>{void startPresentation();},'Present current slide fullscreen');
+ const presentationControls=element('nav','ppt-presentation-controls');presentationControls.hidden=true;presentationControls.setAttribute('aria-label','Presentation controls');
+ const presentationButton=(label:string,title:string,action:()=>void)=>{const b=element('button','button',label);b.type='button';b.title=title;b.setAttribute('aria-label',title);b.onclick=action;presentationControls.append(b);return b;};
+ const presentationPrev=presentationButton('←','Previous slide',()=>go(current-1));
+ const presentationCount=element('span','ppt-presentation-count');presentationCount.setAttribute('aria-live','polite');presentationControls.append(presentationCount);
+ const presentationNext=presentationButton('→','Next slide',()=>go(current+1));
+ presentationButton('Exit','Exit presentation (Esc)',stopPresentation);stage.append(presentationControls);
+ async function startPresentation(){
+  if(presenting||disposed)return;
+  presenting=true;stage.classList.add('ppt-presenting');presentationControls.hidden=false;stage.focus({preventScroll:true});stage.scrollTo(0,0);resize();
+  try{
+   await stage.requestFullscreen();
+   // A reload or Escape can dispose/close the presentation while the request is pending.
+   if(disposed||!presenting){if(document.fullscreenElement===stage)await document.exitFullscreen();return;}
+   nativePresentation=document.fullscreenElement===stage;resize();
+  }catch{
+   // Some editor webviews disallow the Fullscreen API. Keep a usable presentation
+   // filling the webview, with the same navigation and Escape controls.
+  }
+ }
+ function stopPresentation(){
+  presenting=false;nativePresentation=false;stage.classList.remove('ppt-presenting');presentationControls.hidden=true;
+  if(document.fullscreenElement===stage)void document.exitFullscreen().catch(()=>{});
+  resize();if(!disposed)presentButton.focus({preventScroll:true});
+ }
+ const fullscreenChange=()=>{if(document.fullscreenElement===stage)nativePresentation=true;else if(nativePresentation)stopPresentation();};
+ document.addEventListener('fullscreenchange',fullscreenChange);
  const thumbs=deck.slides.map((s,i)=>{const b=element('button','ppt-thumb');b.type='button';b.setAttribute('aria-label',`Slide ${i+1}: ${s.title}`);b.append(element('span','ppt-thumb-label',`${i+1}${s.hidden?' · hidden':''}  ${s.title}`));b.onclick=()=>go(i);list.append(b);return b;});
  const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){const i=thumbs.indexOf(entry.target as HTMLButtonElement);if(i>=0){const image=createSlideSvg(deck,deck.slides[i]);image.setAttribute('aria-hidden','true');thumbs[i].prepend(image);observer.unobserve(entry.target);}}},{root:list,rootMargin:'150px'});thumbs.forEach(b=>observer.observe(b));
- const fitScale=()=>Math.max(.05,Math.min((stage.clientWidth-48)/deck.width,(stage.clientHeight-48)/deck.height));
- function resize(){if(disposed)return;const scale=zoom||fitScale();surface.style.width=`${deck.width*scale}px`;surface.style.height=`${deck.height*scale}px`;zoomLabel.textContent=zoom?`${Math.round(zoom*100)}%`:'Fit';}
+ const fitScale=()=>Math.max(.01,Math.min((stage.clientWidth-(presenting?0:48))/deck.width,(stage.clientHeight-(presenting?0:48))/deck.height));
+ function resize(){if(disposed)return;const scale=presenting?fitScale():zoom||fitScale();surface.style.width=`${deck.width*scale}px`;surface.style.height=`${deck.height*scale}px`;zoomLabel.textContent=zoom?`${Math.round(zoom*100)}%`:'Fit';}
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(stage);
  function setZoom(value:number){zoom=value===0?0:Math.max(.1,Math.min(5,value));resize();save();}
  function update(){
   const s=deck.slides[current];side.hidden=!sidebar;layout.classList.toggle('ppt-with-sidebar',sidebar);toggle.setAttribute('aria-pressed',String(sidebar));notesButton.setAttribute('aria-pressed',String(notes));textButton.setAttribute('aria-pressed',String(textMode));
   page.value=String(current+1);prev.disabled=current===0;next.disabled=current===deck.slides.length-1;thumbs.forEach((b,i)=>{b.classList.toggle('selected',i===current);b.setAttribute('aria-current',String(i===current));});
+  presentationPrev.disabled=prev.disabled;presentationNext.disabled=next.disabled;presentationCount.textContent=`${current+1} / ${deck.slides.length}`;
   surface.replaceChildren(createSlideSvg(deck,s,url=>api.postMessage({type:'presentationLink',url})));
   details.replaceChildren();if(s.warnings.length){const d=element('details','ppt-warnings');d.append(element('summary','',`${s.warnings.length} rendering notice${s.warnings.length>1?'s':''}`));const ul=element('ul');for(const warning of s.warnings)ul.append(element('li','',warning));d.append(ul);details.append(d);}
   if(notes)details.append(element('h3','','Speaker notes'),element('pre','ppt-extracted',s.notes||'No speaker notes.'));
   if(textMode)details.append(element('h3','','Slide text'),element('pre','ppt-extracted',s.text||'No extractable text.'));
   status.textContent=s.hidden?'Hidden slide':'';resize();save();
  }
- function go(i:number){current=Math.max(0,Math.min(deck!.slides.length-1,i));update();thumbs[current].scrollIntoView({block:'nearest'});stage.scrollTo(0,0);}
+ function go(i:number){current=Math.max(0,Math.min(deck!.slides.length-1,i));update();if(!presenting)thumbs[current].scrollIntoView({block:'nearest'});stage.scrollTo(0,0);}
  page.addEventListener('change',()=>{const n=Number(page.value);if(Number.isFinite(n))go(Math.trunc(n)-1);else page.value=String(current+1);});
  search.addEventListener('input',()=>{const q=search.value.toLocaleLowerCase();let count=0;thumbs.forEach((b,i)=>{b.hidden=!`${deck.slides[i].text}\n${deck.slides[i].notes}`.toLocaleLowerCase().includes(q);if(!b.hidden)count++;});status.textContent=q?`${count} matching slides`:'';});
  const keydown=(e:KeyboardEvent)=>{
+  if(e.key==='Escape'&&presenting){e.preventDefault();stopPresentation();return;}
   if((e.target as HTMLElement).matches('input,textarea,select')||e.altKey)return;
   const mod=e.ctrlKey||e.metaKey;
-  if(mod&&['+','=','-','0'].includes(e.key)){e.preventDefault();setZoom(e.key==='0'?0:(zoom||fitScale())*(e.key==='-'?1/1.2:1.2));return;}
+  if(mod&&['+','=','-','0'].includes(e.key)){e.preventDefault();if(!presenting)setZoom(e.key==='0'?0:(zoom||fitScale())*(e.key==='-'?1/1.2:1.2));return;}
   if(mod)return;
   if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){e.preventDefault();go(current+1);}
   if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();go(current-1);}
   if(e.key==='Home'){e.preventDefault();go(0);}if(e.key==='End'){e.preventDefault();go(deck.slides.length-1);}
  };
  window.addEventListener('keydown',keydown);
- const wheel=(e:WheelEvent)=>{if(e.ctrlKey||e.metaKey){e.preventDefault();setZoom((zoom||fitScale())*Math.exp(-e.deltaY*.002));}};stage.addEventListener('wheel',wheel,{passive:false});
+ const wheel=(e:WheelEvent)=>{if(e.ctrlKey||e.metaKey){e.preventDefault();if(!presenting)setZoom((zoom||fitScale())*Math.exp(-e.deltaY*.002));}};stage.addEventListener('wheel',wheel,{passive:false});
  let drag:{x:number;y:number;left:number;top:number}|undefined;
  const down=(e:PointerEvent)=>{if(e.button!==1&&!(e.button===0&&e.shiftKey))return;e.preventDefault();stage.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,left:stage.scrollLeft,top:stage.scrollTop};stage.classList.add('ppt-panning');};
  const move=(e:PointerEvent)=>{if(drag){stage.scrollLeft=drag.left+drag.x-e.clientX;stage.scrollTop=drag.top+drag.y-e.clientY;}};
@@ -170,5 +200,5 @@ export function renderSlides(body:HTMLElement,bar:HTMLElement,presentation:Prese
  }
  // Keep controls within the dedicated slide workspace; the shared header supplies Reload.
  bar.classList.add('ppt-header');update();
- return ()=>{disposed=true;observer.disconnect();resizeObserver.disconnect();window.removeEventListener('keydown',keydown);urls.forEach(u=>URL.revokeObjectURL(u));bar.classList.remove('ppt-header');};
+ return ()=>{disposed=true;document.removeEventListener('fullscreenchange',fullscreenChange);if(presenting)stopPresentation();observer.disconnect();resizeObserver.disconnect();window.removeEventListener('keydown',keydown);urls.forEach(u=>URL.revokeObjectURL(u));bar.classList.remove('ppt-header');};
 }

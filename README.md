@@ -130,6 +130,11 @@ and basic cached charts. Use the thumbnail sidebar or arrow keys to navigate;
 Home/End jumps to the first/last slide. Search filters slides by their text and
 speaker notes. Notes and Text buttons expose the extracted content.
 
+Click **Present** to show the current slide fullscreen. Use the on-screen arrows
+or Left/Right arrow keys to navigate, and **Esc** or **Exit** to return. Slides
+fit the screen while presenting; your normal zoom is restored on exit. If the
+editor blocks native fullscreen, presentation mode fills the preview area.
+
 Use Ctrl/Cmd+wheel or +/− to zoom, Ctrl/Cmd+0 or **Fit** to fit the slide, and
 Shift+drag or middle-button drag to pan. **Save PNG** opens a native save dialog;
 **Copy PNG** depends on the editor's clipboard permissions. Slide selection,
