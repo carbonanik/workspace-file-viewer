@@ -2,6 +2,77 @@
 :root { color-scheme: light dark; }
 body.vscode-light { color-scheme: light; }
 body.vscode-dark, body.vscode-high-contrast { color-scheme: dark; }
+
+/* Use the PPTX viewer's editor, sidebar and stage surfaces. PDF.js declares
+   theme tokens on descendants too, so map them there as well. Keep all of its
+   sizing, spacing, typography and icon masks intact. */
+:root body, :root body *, :root #viewsManager, :root #viewsManager * {
+ --main-color: var(--vscode-foreground, light-dark(#333, #ccc));
+ --text-color: var(--vscode-foreground, light-dark(#333, #ccc));
+ --body-bg-color: var(--vscode-editorGroupHeader-tabsBackground, light-dark(#ececec, #222));
+ --toolbar-bg-color: var(--vscode-editor-background, light-dark(#fff, #1e1e1e));
+ --toolbar-border-color: var(--vscode-panel-border, #8884);
+ --toolbar-box-shadow: 0 1px 0 var(--vscode-panel-border, #8883);
+ --sidebar-bg-color: var(--vscode-sideBar-background, light-dark(#f3f3f3, #252526));
+ --sidebar-narrow-bg-color: var(--sidebar-bg-color);
+ --sidebar-toolbar-bg-color: var(--sidebar-bg-color);
+ --sidebar-border-color: var(--vscode-panel-border, #8884);
+ --header-bg: var(--sidebar-bg-color);
+ --header-shadow: 0 1px 0 var(--vscode-panel-border, #8883);
+ --toolbar-icon-bg-color: var(--vscode-icon-foreground, var(--main-color));
+ --toolbar-icon-hover-bg-color: var(--toolbar-icon-bg-color);
+ --button-hover-color: var(--vscode-button-secondaryHoverBackground, light-dark(#ddd, #45494e));
+ --button-fg: var(--main-color);
+ --button-bg: var(--vscode-button-secondaryBackground, light-dark(#e5e5e5, #3a3d41));
+ --button-hover-bg: var(--button-hover-color);
+ --button-hover-fg: var(--main-color);
+ --button-active-bg: var(--vscode-list-activeSelectionBackground, light-dark(#cce8ff, #094771));
+ --button-active-fg: var(--vscode-list-activeSelectionForeground, var(--main-color));
+ --button-focus-outline-color: var(--vscode-focusBorder, #007fd4);
+ --focus-ring-color: var(--vscode-focusBorder, #007fd4);
+ --toggled-btn-bg-color: var(--button-active-bg);
+ --toggled-btn-color: var(--button-active-fg);
+ --toggled-hover-active-btn-color: var(--button-active-bg);
+ --field-color: var(--vscode-input-foreground, var(--main-color));
+ --field-bg-color: var(--vscode-input-background, light-dark(#fff, #3c3c3c));
+ --field-border-color: var(--vscode-input-border, #8885);
+ --dropdown-btn-bg-color: var(--vscode-dropdown-background, var(--field-bg-color));
+ --doorhanger-bg-color: var(--vscode-editorWidget-background, var(--toolbar-bg-color));
+ --doorhanger-border-color: var(--vscode-panel-border, #8884);
+ --doorhanger-hover-color: var(--main-color);
+ --doorhanger-separator-color: var(--vscode-panel-border, #8883);
+ --dialog-button-bg-color: var(--button-bg);
+ --dialog-button-hover-bg-color: var(--button-hover-color);
+ --progressBar-color: var(--vscode-progressBar-background, #007fd4);
+ --progressBar-bg-color: var(--vscode-editor-background, light-dark(#fff, #1e1e1e));
+ --image-border-color: var(--vscode-panel-border, #8884);
+ --image-hover-border-color: var(--vscode-focusBorder, #007fd4);
+ --image-current-border-color: var(--vscode-focusBorder, #007fd4);
+ --image-page-number-bg: var(--vscode-editor-background, light-dark(#fff, #1e1e1e));
+ --image-page-number-fg: var(--vscode-descriptionForeground, var(--main-color));
+ --image-current-page-number-bg: var(--button-active-bg);
+ --image-current-page-number-fg: var(--button-active-fg);
+}
+
+/* Surface-only changes: rounded controls like PPTX's buttons and inputs, and
+   the same shadow beneath the white document canvas. No layout overrides. */
+body .toolbarButton, body .dialogButton { border-radius: 5px; }
+body .toolbarField, body .dropdownToolbarButton { border-radius: 6px; }
+body :is(.doorHanger, .doorHangerRight, .popupMenu, dialog) { border-radius: 7px; }
+body #viewsManager { box-shadow: 0 0 0 1px var(--vscode-panel-border, #8884), 0 4px 24px #0002; }
+body .pdfViewer .page { box-shadow: 0 4px 24px #0005; }
+body .pdfPresentationMode .pdfViewer .page { box-shadow: none; }
+body .toolbarButton.toggled { box-shadow: inset 0 0 0 1px var(--vscode-focusBorder, #007fd4); }
+body :is(.toolbarButton, .dialogButton, .toolbarField, .dropdownToolbarButton):focus-visible {
+ outline: 2px solid var(--vscode-focusBorder, #007fd4);
+ outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+ body .toolbarButton.toggled { outline: 1px solid Highlight; box-shadow: none; }
+ body .pdfViewer .page { box-shadow: none; }
+}
+
 #workspacePdfNotice {
  position: fixed; inset: 64px 24px auto; z-index: 100000;
  padding: 16px; border: 1px solid var(--vscode-inputValidation-errorBorder, #e55);
