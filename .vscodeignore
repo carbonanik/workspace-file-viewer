@@ -4,6 +4,7 @@ test/**
 .github/**
 *.md
 scripts/**
+vendor/pdfjs/web/**
 *.sh
 *.vsix
 node_modules/**

@@ -1,0 +1,12 @@
+/* VS Code integration for Mozilla's full viewer. */
+:root { color-scheme: light dark; }
+body.vscode-light { color-scheme: light; }
+body.vscode-dark, body.vscode-high-contrast { color-scheme: dark; }
+#workspacePdfNotice {
+ position: fixed; inset: 64px 24px auto; z-index: 100000;
+ padding: 16px; border: 1px solid var(--vscode-inputValidation-errorBorder, #e55);
+ background: var(--vscode-editor-background, #fff); color: var(--vscode-editor-foreground, #222);
+ font: 13px var(--vscode-font-family, sans-serif); white-space: pre-wrap;
+}
+#workspacePdfNotice button { margin-inline-start: 16px; padding: 4px 12px; cursor: pointer; }
+.workspacePdfAction { padding-inline-start: 12px !important; }

@@ -12,17 +12,24 @@ async function harness(filename='small.PDF'){
  let provider:any;let receive:(message:unknown)=>Promise<void>=async()=>{};
  let disposed=false;let size=1024;let reads=0;let stats=0;
  const sent:any[]=[];const disposals:(()=>void)[]=[];
- const uri=(path:string)=>({path,toString:()=>`file://${path}`});
+ const changes:Record<string,(value:any)=>void>={};let watcherDisposed=false;
+ const writes:any[]=[];const commands:any[]=[];let saveTarget:any;let selected:any;
+ const uri=(path:string)=>({path,fsPath:path,toString:()=>`file://${path}`});
  const vscode={
   Uri:{joinPath:(base:{path:string},...parts:string[])=>uri(posix.join(base.path,...parts))},
-  workspace:{fs:{stat:async()=>{stats++;return {size};},readFile:async()=>{reads++;return new TextEncoder().encode('BEGIN:VCALENDAR\nEND:VCALENDAR');}},getConfiguration:()=>({get:(_key:string,fallback:unknown)=>fallback})},
-  window:{registerCustomEditorProvider:(_view:string,value:any)=>{provider=value;return {dispose(){}};},registerCommand(){},},
-  commands:{registerCommand:()=>({dispose(){}})}
+  RelativePattern:class {constructor(public base:any,public pattern:string){}},
+  workspace:{
+   createFileSystemWatcher:()=>({dispose(){watcherDisposed=true;},onDidChange:(cb:any)=>{changes.change=cb;return {dispose(){}};},onDidCreate:(cb:any)=>{changes.create=cb;return {dispose(){}};},onDidDelete:(cb:any)=>{changes.delete=cb;return {dispose(){}};}}),
+   onDidChangeConfiguration:()=>({dispose(){}}),
+   fs:{stat:async()=>{stats++;return {size};},readFile:async()=>{reads++;return new TextEncoder().encode('BEGIN:VCALENDAR\nEND:VCALENDAR');},writeFile:async(...args:any[])=>{writes.push(args);}},getConfiguration:()=>({get:(_key:string,fallback:unknown)=>fallback})},
+  window:{registerCustomEditorProvider:(_view:string,value:any)=>{provider=value;return {dispose(){}};},registerCommand(){},showSaveDialog:async()=>saveTarget,showOpenDialog:async()=>selected,showErrorMessage:(message:string)=>{sent.push({type:'hostError',message});}},
+  commands:{registerCommand:()=>({dispose(){}}),executeCommand:async(...args:any[])=>commands.push(args)}
  };
  const module={exports:{} as any};
  const loaded:string[]=[];
- runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>{loaded.push(id);if(id==='vscode')return vscode;return require(id);},__dirname:'/extension/dist',Buffer,TextDecoder,TextEncoder,console,process,setTimeout,clearTimeout});
- module.exports.activate({extensionUri:uri('/extension'),subscriptions:[]});
+ runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>{loaded.push(id);if(id==='vscode')return vscode;if(id==='node:fs')return {...require(id),readFileSync:(file:string,...args:any[])=>String(file).endsWith('/pdfjs/web/viewer.html')?require('node:fs').readFileSync('vendor/pdfjs/web/viewer.html','utf8'):require(id).readFileSync(file,...args)};return require(id);},__dirname:'/extension/dist',Buffer,TextDecoder,TextEncoder,console,process,setTimeout,clearTimeout});
+ const extensionUri={...uri('/extension'),fsPath:process.cwd()};
+ module.exports.activate({extensionUri,subscriptions:[]});
  const webview={options:{} as any,html:'',cspSource:'https://webview.example',asWebviewUri:(resource:{path:string})=>`https://webview.example${resource.path}`,postMessage:async(message:any)=>{
   if(message.type==='pdfOpen'){
    const resource=decodeURIComponent(new URL(message.url).pathname);
@@ -34,7 +41,7 @@ async function harness(filename='small.PDF'){
  const panel={webview,onDidDispose:(callback:()=>void)=>disposals.push(callback)};
  const document=provider.openCustomDocument(uri(`/workspace/${filename}`));
  await provider.resolveCustomEditor(document,panel);
- return {webview,sent,loaded,receive:(message:unknown)=>receive(message),setSize:(value:number)=>{size=value;},get reads(){return reads;},get stats(){return stats;},close(){disposals.forEach(fn=>fn());return disposed;}};
+ return {webview,sent,loaded,writes,commands,uri,changes,setSaveTarget:(path:string)=>{saveTarget=uri(path);},select:(path:string)=>{selected=[uri(path)];},get watcherDisposed(){return watcherDisposed;},receive:(message:unknown)=>receive(message),setSize:(value:number)=>{size=value;},get reads(){return reads;},get stats(){return stats;},close(){disposals.forEach(fn=>fn());return disposed;}};
 }
 test('PDF startup authorizes its parent directory and uses a resource URL without reading PDF bytes',async()=>{
  const h=await harness('small file.PDF');
@@ -72,4 +79,44 @@ test('PDFs in nested directories with spaces pass the webview resource permissio
  assert.deepEqual(Array.from(h.webview.options.localResourceRoots,(uri:any)=>uri.path),['/extension/dist','/workspace/vscode ext/test-file']);
  await h.receive({type:'ready'});
  assert.equal(h.sent[0].type,'pdfOpen');assert.equal(h.reads,0);
+});
+
+test('PDF viewer includes the complete viewer UI, dialogs and restricted CSP',async()=>{
+ const h=await harness();
+ for(const id of ['findInput','viewer','viewsManager','passwordDialog','documentPropertiesDialog','printServiceDialog','editorFreeText','cursorHandTool','scrollHorizontal','spreadOdd'])assert.ok(h.webview.html.includes(`id="${id}"`),id);
+ assert.match(h.webview.html,/worker-src blob:/);
+ assert.doesNotMatch(h.webview.html,/script-src[^;]*'unsafe-inline'/);
+ await h.receive({type:'ready'});
+ assert.equal(h.sent[0].defaults.scale,'auto');assert.equal(h.sent[0].defaults.scrollMode,'vertical');
+});
+
+test('PDF file watcher debounces changes, filters other files and is disposed',async()=>{
+ const h=await harness();await h.receive({type:'ready'});
+ h.changes.change(h.uri('/workspace/other.pdf'));
+ await new Promise(resolve=>setTimeout(resolve,180));assert.equal(h.sent.length,1);
+ h.changes.change(h.uri('/workspace/small.PDF'));h.changes.create(h.uri('/workspace/small.PDF'));
+ await new Promise(resolve=>setTimeout(resolve,180));assert.equal(h.sent.length,2);
+ h.changes.delete(h.uri('/workspace/small.PDF'));h.close();assert.equal(h.watcherDisposed,true);
+ await new Promise(resolve=>setTimeout(resolve,180));assert.equal(h.sent.length,2);
+});
+
+test('PDF exports use a save dialog and never overwrite the source document',async()=>{
+ const h=await harness();
+ await h.receive({type:'pdfSave',name:'small.PDF',data:Buffer.from('pdf copy').toString('base64')});
+ assert.equal(h.writes.length,0);
+ h.setSaveTarget('/workspace/copy.pdf');
+ await h.receive({type:'pdfSave',name:'small.PDF',data:Buffer.from('pdf copy').toString('base64')});
+ assert.equal(h.writes[0][0].path,'/workspace/copy.pdf');assert.equal(h.writes[0][1].toString(),'pdf copy');
+ h.setSaveTarget('/workspace/small.PDF');
+ await h.receive({type:'pdfSave',name:'small.PDF',data:'cGRm'});
+ assert.equal(h.writes.length,1);assert.match(h.sent.at(-1).message,/source PDF unchanged/);
+ await h.receive({type:'pdfSave',name:'x',data:'invalid!'});
+ assert.equal(h.writes.length,1);assert.match(h.sent.at(-1).message,/Invalid or oversized/);
+});
+
+test('PDF Open File and Reopen as Text route through VS Code',async()=>{
+ const h=await harness();h.select('/workspace/another.pdf');
+ await h.receive({type:'pdfOpenFile'});await h.receive({type:'pdfReopenAsText'});
+ assert.equal(h.commands[0][0],'vscode.openWith');assert.equal(h.commands[0][1].path,'/workspace/another.pdf');assert.equal(h.commands[0][2],'workspaceViewer.preview');
+ assert.equal(h.commands[1][1].path,'/workspace/small.PDF');assert.equal(h.commands[1][2],'default');
 });

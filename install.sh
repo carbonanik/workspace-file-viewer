@@ -12,3 +12,4 @@ fi
 
 vsix="$(node -p 'const pkg = require("./package.json"); `${pkg.name}-${pkg.version}.vsix`')"
 code --install-extension "$PWD/$vsix" --force "$@"
+echo "Run 'Developer: Reload Window' in VS Code to activate the updated extension."

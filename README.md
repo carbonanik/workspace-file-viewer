@@ -10,7 +10,7 @@ A modular, **read-only** VS Code file previewer for office documents, spreadshee
 
 | File types | Preview | Limitations |
 |---|---|---|
-| `.pdf` | Page-by-page canvas render with zoom and navigation | No text selection or annotations yet |
+| `.pdf` | Full PDF.js viewer: search, text selection, thumbnails, outline, attachments, layers, forms, annotations, zoom, rotation and page layouts | Source stays unchanged; save forms/annotations to a copy. Printing/fullscreen depend on the VS Code host |
 | `.ttf` | Editable sample text, size control (12–120 px), character samples, and specimens at seven sizes | Browser-supported TrueType fonts only; no glyph map or font editing |
 | `.csv`, `.tsv` | Grid, sheet search | Preview capped, delimiter/data typing basic |
 | `.xlsx`, `.xls`, `.xlsm` | Sheet grid | Cell values only; no charts/formatting; macros never run |
@@ -25,7 +25,7 @@ A modular, **read-only** VS Code file previewer for office documents, spreadshee
 
 ## Get started
 
-Requires **Node.js 20+**, **npm**, and **VS Code 1.96+**.
+Requires **Node.js 22.13+**, **npm**, and **VS Code 1.96+**.
 
 ```bash
 npm install
@@ -81,6 +81,45 @@ src/
     styles.css          VS Code theme-compatible styles
 ```
 
+## PDF viewer
+
+The PDF preview embeds Mozilla's complete PDF.js 5.7.284 viewer, following the
+approach used by [vscode-pdfviewer](https://github.com/tomoki1207/vscode-pdfviewer).
+It includes:
+
+- Selectable/copyable text and document search, with highlight all, case, whole-word and diacritic options.
+- Continuous vertical, horizontal, wrapped and single-page scrolling; single, odd and even page spreads.
+- Page entry, first/last/previous/next page, zoom controls, fit page/width, rotation, selection and hand tools.
+- Thumbnails, document outline/bookmarks, embedded attachment export and optional-content layers.
+- Password-protected PDFs, clickable links, document properties and multilingual viewer labels.
+- Form filling, text/ink/highlight/image annotations, and Save Copy through VS Code's native save dialog. The original PDF cannot be overwritten by the viewer.
+- PDF.js printing and presentation mode where the VS Code webview permits them.
+- Automatic reload when the file changes, plus page, zoom, scroll, rotation, sidebar, cursor and layout restoration. Hidden tabs retain the running viewer.
+- Open File, Reload PDF and Reopen as Text in the viewer's secondary menu.
+
+Configure the initial view in VS Code settings:
+
+```json
+{
+  "workspaceViewer.pdf.default.cursor": "select",
+  "workspaceViewer.pdf.default.scale": "auto",
+  "workspaceViewer.pdf.default.sidebar": false,
+  "workspaceViewer.pdf.default.scrollMode": "vertical",
+  "workspaceViewer.pdf.default.spreadMode": "none"
+}
+```
+
+Scale accepts `auto`, `page-actual`, `page-fit`, `page-width`, or a positive
+scale such as `1.25` for 125%. The cursor can be `select` or `hand`; scrolling
+can be `vertical`, `horizontal`, `wrapped`, or `page`; spreads can be `none`,
+`odd`, or `even`. Saved view state takes precedence when reloading a document.
+PDF scripts and automatic AI model downloads are disabled. Passwords stay in
+the viewer and are requested again after reloading an encrypted document.
+
+The PDF integration and dependency provenance are documented in
+`vendor/pdfjs/README.md`, with the upstream licenses retained in `vendor/` and
+the installed VSIX.
+
 ## Add a new format
 
 1. Create a module exporting an `Adapter` with `extensions` and `parse`.
@@ -97,10 +136,10 @@ src/
 - Size cap defaults to 25 MB, rows to 1,500, ZIP entries to 2,000. Large data is deliberately truncated for preview.
 - SQLite is opened in memory so writes do not modify the original file.
 - PDFs load directly from a VS Code webview resource URL after the file size check; resource access is restricted to the PDF’s containing directory and bundled viewer assets. Other format parsers initialize only when used. PDF.js workers, character maps, fonts, and image decoders ship locally.
-- PDF loading timings (`workerReadyMs`, `viewerStartupMs`, `documentReadyMs`, `firstPageMs`, and `navigationToFirstPageMs`) appear in the webview developer console under `[Workspace Viewer PDF]`. Use **Developer: Open Webview Developer Tools** to inspect them. Document and first-page timings start at the open message; viewer startup and navigation-to-first-page timings start at webview navigation. Extension activation is excluded. Matching PDF.js compatibility builds are used for the VS Code Chromium runtime. The worker is fetched into a JavaScript blob and must complete its ready handshake before PDF.js opens a document; `workerMode` should be `web-worker`. Hidden previews retain their context so switching tabs does not reinitialize PDF.js. Format parsers ship in separate bundles to keep activation lightweight.
+- PDF loading timings (`workerReadyMs`, `firstPageMs`, and `navigationToFirstPageMs`) appear in the webview developer console under `[Workspace Viewer PDF]`. Use **Developer: Open Webview Developer Tools** to inspect them. Worker and first-page timings start when opening the PDF; navigation timing starts at webview navigation. Extension activation is excluded. Matching PDF.js compatibility builds are used for the VS Code Chromium runtime. The worker is fetched into a JavaScript blob and must complete its ready handshake before PDF.js opens a document; `workerMode` should be `web-worker`. Format parsers ship in separate bundles to keep activation lightweight.
 - Legacy XLS parsing is provided by `xlsx` 0.18.5. That package version has known advisories; **replace it with a maintained/audited parser before public release**. Do not open untrusted legacy `.xls` files with this prototype.
 - `npm install`, `npm run check`, `npm test`, and manual F5 testing are required before distribution. No guarantee of pixel fidelity.
 
 ## Roadmap
 
-Add true PPTX slide rendering, DOCX layout, XLS spreadsheet formatting, additional archive decoders, media previews, virtualized rows, PDF text search, a reusable worker architecture, automated fixture tests, and VS Code Web extension support.
+Add true PPTX slide rendering, DOCX layout, XLS spreadsheet formatting, additional archive decoders, media previews, virtualized rows, a reusable worker architecture, automated fixture tests, and VS Code Web extension support.

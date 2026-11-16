@@ -1,5 +1,5 @@
 import esbuild from 'esbuild';
-import { mkdir, copyFile, cp } from 'node:fs/promises';
+import { mkdir, copyFile, cp, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 const watch = process.argv.includes('--watch');
 await mkdir('dist', {recursive:true});
@@ -22,6 +22,10 @@ if (watch) {
  await Promise.all(contexts.map(c=>c.watch()));
 } else await Promise.all([esbuild.build(host),esbuild.build(browser)]);
 await copyFile('src/webview/styles.css','dist/styles.css');
+await copyFile('src/webview/pdf.css','dist/pdf.css');
+await cp('vendor/pdfjs/web','dist/pdfjs/web',{recursive:true});
+const pdfVersion=JSON.parse(await readFile('node_modules/pdfjs-dist/package.json','utf8')).version;
+if(pdfVersion!=='5.7.284')throw new Error('Update vendor/pdfjs alongside pdfjs-dist; the full viewer and API must match (expected 5.7.284).');
 const worker='node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs';
 const sqlRuntime='node_modules/sql.js/dist/sql-wasm.js';
 const sqlWasm='node_modules/sql.js/dist/sql-wasm.wasm';
@@ -29,5 +33,5 @@ if(existsSync(sqlRuntime)) await copyFile(sqlRuntime,'dist/sql-wasm.js');
 if(existsSync(sqlWasm)) await copyFile(sqlWasm,'dist/sql-wasm.wasm');
 if (existsSync(worker)) await copyFile(worker,'dist/pdf.worker.min.mjs');
 
-for(const directory of ['cmaps','standard_fonts','wasm']) await cp(`node_modules/pdfjs-dist/${directory}`,`dist/pdfjs/${directory}`,{recursive:true});
+for(const directory of ['cmaps','standard_fonts','wasm','iccs']) await cp(`node_modules/pdfjs-dist/${directory}`,`dist/pdfjs/${directory}`,{recursive:true});
 await copyFile('node_modules/pdfjs-dist/LICENSE','dist/pdfjs/LICENSE');

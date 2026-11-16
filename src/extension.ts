@@ -3,6 +3,7 @@ import {basename} from 'node:path';
 import {createRegistry} from './adapters';
 import {extensionOf,previewLimit} from './core/types';
 import {html} from './core/html';
+import {pdfDefaults} from './core/pdfSettings';
 const VIEW='workspaceViewer.preview';
 class Document implements vscode.CustomDocument {constructor(public readonly uri:vscode.Uri){}dispose(){} }
 class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
@@ -14,10 +15,11 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
   panel.iconPath=vscode.Uri.joinPath(this.context.extensionUri,'resources','icon-small.png');
   // VS Code authorizes descendants of resource roots, not the root URI itself.
   panel.webview.options={enableScripts:true,localResourceRoots:[vscode.Uri.joinPath(this.context.extensionUri,'dist'),...(isPdf?[vscode.Uri.joinPath(doc.uri,'..')]:[])]};
-  let ready=false;let closed=false;
+  let ready=false;let closed=false;let sequence=0;
   panel.onDidDispose(()=>{closed=true;});
   const send=async()=>{
    if(closed||!ready)return;
+   const request=++sequence;
    const name=basename(doc.uri.path);
    const adapter=this.registry.find(name);
    if(!adapter){await panel.webview.postMessage({type:'error',message:`Unsupported format: ${name}`});return;}
@@ -25,17 +27,51 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
     const stat=await vscode.workspace.fs.stat(doc.uri);
     const cfg=vscode.workspace.getConfiguration('workspaceViewer');
     previewLimit(stat.size,cfg.get<number>('maxFileMB',25));
-    if(isPdf){if(!closed)await panel.webview.postMessage({type:'pdfOpen',name,url:String(panel.webview.asWebviewUri(doc.uri))});return;}
+    if(isPdf){if(!closed&&request===sequence)await panel.webview.postMessage({type:'pdfOpen',name,resource:String(doc.uri),url:String(panel.webview.asWebviewUri(doc.uri)),defaults:pdfDefaults((key,fallback)=>cfg.get(key,fallback))});return;}
     const data=await vscode.workspace.fs.readFile(doc.uri);
     const preview=await adapter.parse(data,name,{maxRows:cfg.get('maxRows',1500),maxArchiveEntries:cfg.get('maxArchiveEntries',2000)});
     if(!closed)await panel.webview.postMessage({type:'preview',preview});
-   }catch(err){if(!closed)await panel.webview.postMessage({type:'error',message:err instanceof Error?err.message:String(err)});}
+   }catch(err){if(!closed&&request===sequence)await panel.webview.postMessage({type:'error',message:err instanceof Error?err.message:String(err)});}
   };
   const dispose=panel.webview.onDidReceiveMessage(async message=>{
    if(message?.type==='ready'){ready=true;await send();}
    if(message?.type==='reload')await send();
+   if(isPdf&&!closed){
+    try{
+     if(message?.type==='pdfReopenAsText')await vscode.commands.executeCommand('vscode.openWith',doc.uri,'default',panel.viewColumn);
+     if(message?.type==='pdfOpenFile'){
+      const selected=await vscode.window.showOpenDialog({canSelectMany:false,filters:{PDF:['pdf']}});
+      if(selected?.[0])await vscode.commands.executeCommand('vscode.openWith',selected[0],VIEW);
+     }
+     if(message?.type==='pdfSave'){
+      const maxBytes=vscode.workspace.getConfiguration('workspaceViewer').get<number>('maxFileMB',25)*1024*1024;
+      if(typeof message.data!=='string'||message.data.length>Math.ceil(maxBytes/3)*4||message.data.length%4!==0||/[^A-Za-z0-9+/=]/.test(message.data))throw new Error('Invalid or oversized PDF download.');
+      const data=Buffer.from(message.data,'base64');
+      if(data.length>maxBytes||data.toString('base64')!==message.data)throw new Error('Invalid or oversized PDF download.');
+      const filename=basename(typeof message.name==='string'?message.name.replaceAll('\\','/'):'document.pdf').replace(/[\x00-\x1f]/g,'_')||'document.pdf';
+      const target=await vscode.window.showSaveDialog({defaultUri:vscode.Uri.joinPath(doc.uri,'..',filename===basename(doc.uri.path)?filename.replace(/\.pdf$/i,'-copy.pdf'):filename),saveLabel:'Save Copy'});
+      if(target){
+       if(String(target)===String(doc.uri))throw new Error('Choose a different file name to keep the source PDF unchanged.');
+       await vscode.workspace.fs.writeFile(target,data);
+      }
+     }
+    }catch(err){void vscode.window.showErrorMessage(err instanceof Error?err.message:String(err));}
+   }
   });
   panel.onDidDispose(()=>dispose.dispose());
+  if(isPdf){
+   // RelativePattern supports remote/virtual workspaces and treats file names
+   // containing glob characters literally by filtering events by URI.
+   const watcher=vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.joinPath(doc.uri,'..'),'*'));
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   const changed=(uri:vscode.Uri)=>{
+    if(String(uri)!==String(doc.uri))return;
+    clearTimeout(timer);timer=setTimeout(()=>{void send();},150);
+   };
+   const subscriptions=[watcher,watcher.onDidChange(changed),watcher.onDidCreate(changed),watcher.onDidDelete(changed)];
+   const settings=vscode.workspace.onDidChangeConfiguration(event=>{if(event.affectsConfiguration('workspaceViewer.pdf'))void send();});
+   panel.onDidDispose(()=>{clearTimeout(timer);settings.dispose();subscriptions.forEach(item=>item.dispose());});
+  }
   panel.webview.html=html(panel.webview,this.context.extensionUri,isPdf);
  }
 }
