@@ -1,6 +1,7 @@
 import type {Preview,TableData} from '../core/types';
 import {renderFont} from './font';
-declare const acquireVsCodeApi:()=>{postMessage(m:unknown):void};
+import {renderSlides} from './slides';
+declare const acquireVsCodeApi:()=>{postMessage(m:unknown):void;getState():unknown;setState(s:unknown):void};
 const vscode=acquireVsCodeApi();
 const root=document.getElementById('app')!;
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string):HTMLElementTagNameMap[K]{const v=document.createElement(tag);if(cls)v.className=cls;if(text!==undefined)v.textContent=text;return v;}
@@ -28,11 +29,11 @@ function tabbed(body:HTMLElement,tables:TableData[],search?:HTMLInputElement){
  search?.addEventListener('input',render);render();
 }
 function preview(p:Preview){
- const {body,query}=toolbar(p.title,p.format+' · Read-only preview',p.kind==='table'||p.kind==='database');note(body,p.notice);
+ const {bar,body,query}=toolbar(p.title,p.format+' · Read-only preview',p.kind==='table'||p.kind==='database');note(body,p.notice);
  if(p.kind==='font'){disposePreview=renderFont(body,p.font);return;}
  if(p.kind==='table'||p.kind==='database'){tabbed(body,p.tables??[],query);return;}
  if(p.kind==='document'){body.append(el('article','document',p.text||'[Empty document]'));return;}
- if(p.kind==='slides'){const slides=p.slides??[];const nav=el('div','slide-list');const content=el('section','slide');add(body,nav,content);let current=0;function render(){content.replaceChildren();if(!slides.length){empty(content,'No slides found.');return;}const s=slides[current];add(content,el('span','muted',`Slide ${s.number} of ${slides.length}`),el('div','slide-text',s.text||'[No extractable text]'));Array.from(nav.children).forEach((b,i)=>b.classList.toggle('selected',i===current));}slides.forEach((s,i)=>{const b=el('button','slide-chip',String(s.number));b.onclick=()=>{current=i;render();};nav.append(b);});render();return;}
+ if(p.kind==='slides'){disposePreview=renderSlides(body,bar,p.presentation,p.resource??p.title,vscode);return;}
  if(p.kind==='archive'){const entries=p.entries??[];const list=el('div','file-list');entries.forEach(e=>{const row=el('div','file-row');add(row,el('span','',`${e.directory?'📁':'📄'} ${e.name}`),el('span','muted',e.directory?'Folder':humanSize(e.size)));list.append(row);});body.append(list);if(!entries.length)empty(body,'Empty archive.');return;}
  if(p.kind==='email'){const meta=el('dl','metadata');(p.fields??[]).forEach(f=>{add(meta,el('dt','',f.label),el('dd','',f.value));});add(body,meta,el('pre','message',p.text??''));return;}
  if(p.kind==='calendar'){const events=p.events??[];events.forEach(event=>{const card=el('article','event');add(card,el('strong','',event.summary||'Untitled event'),el('p','',`${event.start}  →  ${event.end}`),el('p','muted',event.location));body.append(card);});if(!events.length)empty(body,'No events found.');return;}

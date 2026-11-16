@@ -18,6 +18,8 @@ if (logoUrl) {
   readme = readme.replace(/<p align="center">\s*<img src="resources\/logo\.png"[^>]*>\s*<\/p>\s*/, '');
   console.warn('README logo omitted: set WORKSPACE_VIEWER_LOGO_URL to a public HTTPS image URL to include it in extension details.');
 }
+// This local extension has no public repository URL for Marketplace-relative links.
+readme = readme.replace(/\[([^\]]+)\]\(docs\/pptx-viewer-analysis\.md\)/g, '$1 (docs/pptx-viewer-analysis.md in the source checkout)');
 await writeFile(new URL('../dist/README.vsix.md', import.meta.url), readme);
 const result = spawnSync(process.execPath, [
   fileURLToPath(new URL('../node_modules/@vscode/vsce/vsce', import.meta.url)),

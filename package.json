@@ -72,6 +72,21 @@
             "filenamePattern": "*.pptx"
           },
           {
+            "filenamePattern": "*.ppsx"
+          },
+          {
+            "filenamePattern": "*.pptm"
+          },
+          {
+            "filenamePattern": "*.ppsm"
+          },
+          {
+            "filenamePattern": "*.potx"
+          },
+          {
+            "filenamePattern": "*.potm"
+          },
+          {
             "filenamePattern": "*.zip"
           },
           {
@@ -157,6 +172,11 @@
             "odd",
             "even"
           ]
+        },
+        "workspaceViewer.pptx.autoReload": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reload PowerPoint previews when the source file changes."
         }
       }
     }
@@ -170,13 +190,14 @@
   },
   "dependencies": {
     "exceljs": "^4.4.0",
+    "fast-xml-parser": "^5.12.1",
     "jszip": "^3.10.1",
     "mammoth": "^1.10.0",
     "papaparse": "^5.5.3",
+    "pdfjs-dist": "5.7.284",
     "postal-mime": "^2.7.2",
     "sql.js": "^1.13.0",
-    "xlsx": "^0.18.5",
-    "pdfjs-dist": "5.7.284"
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

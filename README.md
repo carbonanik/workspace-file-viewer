@@ -15,7 +15,7 @@ A modular, **read-only** VS Code file previewer for office documents, spreadshee
 | `.csv`, `.tsv` | Grid, sheet search | Preview capped, delimiter/data typing basic |
 | `.xlsx`, `.xls`, `.xlsm` | Sheet grid | Cell values only; no charts/formatting; macros never run |
 | `.docx` | Extracted document text | No exact layout or pictures |
-| `.pptx` | Slide-by-slide extracted text | No slide artwork/layout |
+| `.pptx`, `.ppsx`, `.pptm`, `.ppsm`, `.potx`, `.potm` | Visual slides, thumbnails, search, zoom/pan, notes and PNG export | Best-effort OOXML rendering; advanced content may be approximated |
 | `.zip` | Archive file listing | No extraction; does not support `.rar` or `.7z` yet |
 | `.eml` | Headers and plain text body | Embedded HTML and attachments are not opened |
 | `.ics` | Calendar event list | No recurring-event expansion / timezone conversion |
@@ -70,13 +70,15 @@ src/
     pdf.ts              PDF routing (viewer renders with PDF.js)
     fonts.ts            TrueType validation and local font data
     spreadsheets.ts     CSV/TSV, XLSX/XLS/XLSM
-    documents.ts        DOCX text and PPTX text
+    documents.ts        DOCX text; PowerPoint adapter re-export
+    presentations.ts    OOXML PowerPoint scene parsing
     other.ts            ZIP, EML, ICS
     database.ts         SQLite read-only in-memory tables
     index.ts            Register available formats
   webview/
     main.ts             Shared UI, search, grid and navigation
     font.ts             TrueType sample text and size previews
+    slides.ts           SVG slides, thumbnails, notes and PNG export
     pdf.ts              Dedicated PDF.js viewer and loading timings
     styles.css          VS Code theme-compatible styles
 ```
@@ -120,6 +122,28 @@ The PDF integration and dependency provenance are documented in
 `vendor/pdfjs/README.md`, with the upstream licenses retained in `vendor/` and
 the installed VSIX.
 
+## PowerPoint viewer
+
+PowerPoint files now open as visual slides with backgrounds, formatted text,
+common shapes, connectors, transformed groups, embedded raster pictures, tables
+and basic cached charts. Use the thumbnail sidebar or arrow keys to navigate;
+Home/End jumps to the first/last slide. Search filters slides by their text and
+speaker notes. Notes and Text buttons expose the extracted content.
+
+Use Ctrl/Cmd+wheel or +/− to zoom, Ctrl/Cmd+0 or **Fit** to fit the slide, and
+Shift+drag or middle-button drag to pan. **Save PNG** opens a native save dialog;
+**Copy PNG** depends on the editor's clipboard permissions. Slide selection,
+zoom and panel choices survive reload. Changes on disk refresh automatically;
+disable with `"workspaceViewer.pptx.autoReload": false`.
+
+Rendering is best-effort: embedded fonts, SmartArt, advanced/custom shapes,
+SVG/EMF/WMF pictures, multimedia, animations and complex charts are unsupported
+or approximated. Per-slide notices identify detected limitations. Macro-enabled
+files are view-only, and encrypted/legacy `.ppt` files are unsupported.
+
+See [the reference feature inventory, rendering analysis, implementation details
+and limitations](docs/pptx-viewer-analysis.md).
+
 ## Add a new format
 
 1. Create a module exporting an `Adapter` with `extensions` and `parse`.
@@ -131,7 +155,7 @@ the installed VSIX.
 ## Security and quality caveats
 
 - Files are read locally through `vscode.workspace.fs` (also supports remote/virtual providers that implement this API). No telemetry or uploads.
-- Webview uses restrictive Content Security Policy and inserts all untrusted data as **text nodes**, not HTML. Remote content in email is not rendered.
+- Webview uses restrictive Content Security Policy and inserts untrusted text as **text nodes**; the PowerPoint viewer creates typed SVG elements with DOM APIs. Remote content in email is not rendered.
 - Extension parses documents in the extension host. A crafted file or CPU-expensive parser can still hang the host; migrate high-risk parsers to cancellable isolated worker processes before wide distribution.
 - Size cap defaults to 25 MB, rows to 1,500, ZIP entries to 2,000. Large data is deliberately truncated for preview.
 - SQLite is opened in memory so writes do not modify the original file.
@@ -142,4 +166,4 @@ the installed VSIX.
 
 ## Roadmap
 
-Add true PPTX slide rendering, DOCX layout, XLS spreadsheet formatting, additional archive decoders, media previews, virtualized rows, a reusable worker architecture, automated fixture tests, and VS Code Web extension support.
+Add advanced PowerPoint fidelity, DOCX layout, XLS spreadsheet formatting, additional archive decoders, media previews, virtualized rows, a reusable worker architecture, automated fixture tests, and VS Code Web extension support.

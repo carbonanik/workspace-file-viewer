@@ -12,6 +12,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
  openCustomDocument(uri:vscode.Uri):Document{return new Document(uri);}
  async resolveCustomEditor(doc:Document,panel:vscode.WebviewPanel):Promise<void>{
   const isPdf=extensionOf(doc.uri.path)==='.pdf';
+  const isPresentation=['.pptx','.ppsx','.pptm','.ppsm','.potx','.potm'].includes(extensionOf(doc.uri.path));
   panel.iconPath=vscode.Uri.joinPath(this.context.extensionUri,'resources','icon-small.png');
   // VS Code authorizes descendants of resource roots, not the root URI itself.
   panel.webview.options={enableScripts:true,localResourceRoots:[vscode.Uri.joinPath(this.context.extensionUri,'dist'),...(isPdf?[vscode.Uri.joinPath(doc.uri,'..')]:[])]};
@@ -30,12 +31,26 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
     if(isPdf){if(!closed&&request===sequence)await panel.webview.postMessage({type:'pdfOpen',name,resource:String(doc.uri),url:String(panel.webview.asWebviewUri(doc.uri)),defaults:pdfDefaults((key,fallback)=>cfg.get(key,fallback))});return;}
     const data=await vscode.workspace.fs.readFile(doc.uri);
     const preview=await adapter.parse(data,name,{maxRows:cfg.get('maxRows',1500),maxArchiveEntries:cfg.get('maxArchiveEntries',2000)});
-    if(!closed)await panel.webview.postMessage({type:'preview',preview});
+    if(!closed&&request===sequence)await panel.webview.postMessage({type:'preview',preview:{...preview,resource:String(doc.uri)}});
    }catch(err){if(!closed&&request===sequence)await panel.webview.postMessage({type:'error',message:err instanceof Error?err.message:String(err)});}
   };
   const dispose=panel.webview.onDidReceiveMessage(async message=>{
    if(message?.type==='ready'){ready=true;await send();}
    if(message?.type==='reload')await send();
+   if(isPresentation&&!closed){
+    try{
+     if(message?.type==='presentationLink'&&typeof message.url==='string'&&message.url.length<8192&&/^https?:\/\//i.test(message.url))await vscode.env.openExternal(vscode.Uri.parse(message.url));
+     if(message?.type==='presentationSavePng'){
+      if(typeof message.data!=='string'||message.data.length>32*1024*1024||message.data.length%4!==0||/[^A-Za-z0-9+/=]/.test(message.data))throw new Error('Invalid or oversized slide PNG.');
+      const data=Buffer.from(message.data,'base64');
+      if(data.toString('base64')!==message.data||!data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw new Error('Invalid slide PNG.');
+      const slide=Number.isSafeInteger(message.slide)&&message.slide>0&&message.slide<=300?message.slide:1;
+      const filename=basename(doc.uri.path).replace(/\.[^.]+$/,'')+`-slide-${slide}.png`;
+      const target=await vscode.window.showSaveDialog({defaultUri:vscode.Uri.joinPath(doc.uri,'..',filename),filters:{'PNG image':['png']},saveLabel:'Save Slide PNG'});
+      if(target){if(String(target)===String(doc.uri))throw new Error('Choose a different file to preserve the source presentation.');await vscode.workspace.fs.writeFile(target,data);}
+     }
+    }catch(err){void vscode.window.showErrorMessage(err instanceof Error?err.message:String(err));}
+   }
    if(isPdf&&!closed){
     try{
      if(message?.type==='pdfReopenAsText')await vscode.commands.executeCommand('vscode.openWith',doc.uri,'default',panel.viewColumn);
@@ -59,13 +74,14 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
    }
   });
   panel.onDidDispose(()=>dispose.dispose());
-  if(isPdf){
+  if(isPdf||isPresentation){
    // RelativePattern supports remote/virtual workspaces and treats file names
    // containing glob characters literally by filtering events by URI.
    const watcher=vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.joinPath(doc.uri,'..'),'*'));
    let timer:ReturnType<typeof setTimeout>|undefined;
    const changed=(uri:vscode.Uri)=>{
     if(String(uri)!==String(doc.uri))return;
+    if(isPresentation&&!vscode.workspace.getConfiguration('workspaceViewer').get('pptx.autoReload',true))return;
     clearTimeout(timer);timer=setTimeout(()=>{void send();},150);
    };
    const subscriptions=[watcher,watcher.onDidChange(changed),watcher.onDidCreate(changed),watcher.onDidDelete(changed)];

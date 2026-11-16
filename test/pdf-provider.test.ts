@@ -4,6 +4,7 @@ import {build} from 'esbuild';
 import {runInNewContext} from 'node:vm';
 import {createRequire} from 'node:module';
 import {posix} from 'node:path';
+import JSZip from 'jszip';
 
 const require=createRequire(__filename);
 const bundle=build({entryPoints:['src/extension.ts'],bundle:true,platform:'node',format:'cjs',write:false,external:['vscode','./sql-wasm.js']});
@@ -11,23 +12,25 @@ async function harness(filename='small.PDF'){
  const result=await bundle;
  let provider:any;let receive:(message:unknown)=>Promise<void>=async()=>{};
  let disposed=false;let size=1024;let reads=0;let stats=0;
+ let fileData:Uint8Array=new TextEncoder().encode('BEGIN:VCALENDAR\nEND:VCALENDAR');const config=new Map<string,unknown>();const opened:string[]=[];
  const sent:any[]=[];const disposals:(()=>void)[]=[];
  const changes:Record<string,(value:any)=>void>={};let watcherDisposed=false;
  const writes:any[]=[];const commands:any[]=[];let saveTarget:any;let selected:any;
  const uri=(path:string)=>({path,fsPath:path,toString:()=>`file://${path}`});
  const vscode={
-  Uri:{joinPath:(base:{path:string},...parts:string[])=>uri(posix.join(base.path,...parts))},
+  env:{openExternal:async(uri:any)=>{opened.push(uri.path);return true;}},
+  Uri:{parse:(value:string)=>uri(value),joinPath:(base:{path:string},...parts:string[])=>uri(posix.join(base.path,...parts))},
   RelativePattern:class {constructor(public base:any,public pattern:string){}},
   workspace:{
    createFileSystemWatcher:()=>({dispose(){watcherDisposed=true;},onDidChange:(cb:any)=>{changes.change=cb;return {dispose(){}};},onDidCreate:(cb:any)=>{changes.create=cb;return {dispose(){}};},onDidDelete:(cb:any)=>{changes.delete=cb;return {dispose(){}};}}),
    onDidChangeConfiguration:()=>({dispose(){}}),
-   fs:{stat:async()=>{stats++;return {size};},readFile:async()=>{reads++;return new TextEncoder().encode('BEGIN:VCALENDAR\nEND:VCALENDAR');},writeFile:async(...args:any[])=>{writes.push(args);}},getConfiguration:()=>({get:(_key:string,fallback:unknown)=>fallback})},
+   fs:{stat:async()=>{stats++;return {size};},readFile:async()=>{reads++;return fileData;},writeFile:async(...args:any[])=>{writes.push(args);}},getConfiguration:()=>({get:(key:string,fallback:unknown)=>config.get(key)??fallback})},
   window:{registerCustomEditorProvider:(_view:string,value:any)=>{provider=value;return {dispose(){}};},registerCommand(){},showSaveDialog:async()=>saveTarget,showOpenDialog:async()=>selected,showErrorMessage:(message:string)=>{sent.push({type:'hostError',message});}},
   commands:{registerCommand:()=>({dispose(){}}),executeCommand:async(...args:any[])=>commands.push(args)}
  };
  const module={exports:{} as any};
  const loaded:string[]=[];
- runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>{loaded.push(id);if(id==='vscode')return vscode;if(id==='node:fs')return {...require(id),readFileSync:(file:string,...args:any[])=>String(file).endsWith('/pdfjs/web/viewer.html')?require('node:fs').readFileSync('vendor/pdfjs/web/viewer.html','utf8'):require(id).readFileSync(file,...args)};return require(id);},__dirname:'/extension/dist',Buffer,TextDecoder,TextEncoder,console,process,setTimeout,clearTimeout});
+ runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>{loaded.push(id);if(id==='vscode')return vscode;if(id==='node:fs')return {...require(id),readFileSync:(file:string,...args:any[])=>String(file).endsWith('/pdfjs/web/viewer.html')?require('node:fs').readFileSync('vendor/pdfjs/web/viewer.html','utf8'):require(id).readFileSync(file,...args)};return require(id);},__dirname:'/extension/dist',Buffer,TextDecoder,TextEncoder,console,process,setTimeout,clearTimeout,setImmediate,clearImmediate});
  const extensionUri={...uri('/extension'),fsPath:process.cwd()};
  module.exports.activate({extensionUri,subscriptions:[]});
  const webview={options:{} as any,html:'',cspSource:'https://webview.example',asWebviewUri:(resource:{path:string})=>`https://webview.example${resource.path}`,postMessage:async(message:any)=>{
@@ -41,7 +44,7 @@ async function harness(filename='small.PDF'){
  const panel={webview,onDidDispose:(callback:()=>void)=>disposals.push(callback)};
  const document=provider.openCustomDocument(uri(`/workspace/${filename}`));
  await provider.resolveCustomEditor(document,panel);
- return {webview,sent,loaded,writes,commands,uri,changes,setSaveTarget:(path:string)=>{saveTarget=uri(path);},select:(path:string)=>{selected=[uri(path)];},get watcherDisposed(){return watcherDisposed;},receive:(message:unknown)=>receive(message),setSize:(value:number)=>{size=value;},get reads(){return reads;},get stats(){return stats;},close(){disposals.forEach(fn=>fn());return disposed;}};
+ return {webview,sent,loaded,writes,commands,uri,changes,opened,setData:(data:Uint8Array)=>{fileData=data;},setSetting:(key:string,value:unknown)=>config.set(key,value),setSaveTarget:(path:string)=>{saveTarget=uri(path);},select:(path:string)=>{selected=[uri(path)];},get watcherDisposed(){return watcherDisposed;},receive:(message:unknown)=>receive(message),setSize:(value:number)=>{size=value;},get reads(){return reads;},get stats(){return stats;},close(){disposals.forEach(fn=>fn());return disposed;}};
 }
 test('PDF startup authorizes its parent directory and uses a resource URL without reading PDF bytes',async()=>{
  const h=await harness('small file.PDF');
@@ -119,4 +122,30 @@ test('PDF Open File and Reopen as Text route through VS Code',async()=>{
  await h.receive({type:'pdfOpenFile'});await h.receive({type:'pdfReopenAsText'});
  assert.equal(h.commands[0][0],'vscode.openWith');assert.equal(h.commands[0][1].path,'/workspace/another.pdf');assert.equal(h.commands[0][2],'workspaceViewer.preview');
  assert.equal(h.commands[1][1].path,'/workspace/small.PDF');assert.equal(h.commands[1][2],'default');
+});
+
+
+test('PowerPoint file changes reload the visual preview and respect autoReload configuration',async()=>{
+ const zip=new JSZip();zip.file('ppt/presentation.xml','<p:presentation xmlns:p="urn:p"><p:sldIdLst/></p:presentation>');
+ const h=await harness('deck.pptx');h.setData(await zip.generateAsync({type:'nodebuffer'}));await h.receive({type:'ready'});
+ assert.equal(h.sent[0].type,'preview',h.sent[0].message);assert.equal(h.sent[0].preview.kind,'slides');assert.equal(h.sent[0].preview.resource,'file:///workspace/deck.pptx');
+ h.changes.change(h.uri('/workspace/deck.pptx'));h.changes.create(h.uri('/workspace/deck.pptx'));
+ await new Promise(r=>setTimeout(r,180));assert.equal(h.sent.length,2);
+ h.setSetting('pptx.autoReload',false);h.changes.change(h.uri('/workspace/deck.pptx'));
+ await new Promise(r=>setTimeout(r,180));assert.equal(h.sent.length,2);
+ await h.receive({type:'reload'});assert.equal(h.sent.length,3);assert.equal(h.close(),true);assert.equal(h.watcherDisposed,true);
+});
+
+test('PowerPoint PNG save validates content, respects cancellation and protects the source',async()=>{
+ const h=await harness('deck.pptx');const data=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');
+ await h.receive({type:'presentationSavePng',slide:2,data:data.toString('base64')});assert.equal(h.writes.length,0);
+ h.setSaveTarget('/workspace/slide.png');await h.receive({type:'presentationSavePng',slide:2,data:data.toString('base64')});assert.equal(h.writes.length,1);assert.ok(h.writes[0][1].equals(data));
+ h.setSaveTarget('/workspace/deck.pptx');await h.receive({type:'presentationSavePng',data:data.toString('base64')});assert.equal(h.writes.length,1);assert.match(h.sent.at(-1).message,/source presentation/);
+ await h.receive({type:'presentationSavePng',data:Buffer.from('not PNG').toString('base64')});assert.equal(h.writes.length,1);assert.match(h.sent.at(-1).message,/Invalid slide PNG/);
+ h.close();
+});
+
+test('PowerPoint hyperlinks route only explicit HTTP(S) URLs through VS Code',async()=>{
+ const h=await harness('deck.pptx');for(const url of ['command:workbench.action.quit','javascript:alert(1)','file:///private/file','data:text/plain,hello'])await h.receive({type:'presentationLink',url});assert.equal(h.opened.length,0);
+ await h.receive({type:'presentationLink',url:'https://example.com/reference'});assert.deepEqual(h.opened,['https://example.com/reference']);h.close();await h.receive({type:'presentationLink',url:'https://example.com/closed'});assert.equal(h.opened.length,1);
 });

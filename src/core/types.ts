@@ -3,13 +3,14 @@ export interface TableData { name: string; columns: string[]; rows: string[][]; 
 export interface Preview {
   kind: PreviewKind;
   title: string;
+  resource?: string;
   format: string;
   description?: string;
   notice?: string;
   text?: string;
   font?: {base64:string};
   tables?: TableData[];
-  slides?: { number:number; text:string }[];
+  presentation?: import('./presentation').Presentation;
   entries?: {name:string;size:number;directory:boolean}[];
   fields?: {label:string;value:string}[];
   events?: {summary:string;start:string;end:string;location:string}[];

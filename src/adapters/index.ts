@@ -13,7 +13,7 @@ export function createRegistry():AdapterRegistry {
   fontAdapter,
   lazy(['.csv','.tsv','.xlsx','.xls','.xlsm'],async()=>(await import('./spreadsheets')).spreadsheetAdapter),
   lazy(['.docx'],async()=>(await import('./documents')).docxAdapter),
-  lazy(['.pptx'],async()=>(await import('./documents')).pptxAdapter),
+  lazy(['.pptx','.ppsx','.pptm','.ppsm','.potx','.potm'],async()=>(await import('./documents')).pptxAdapter),
   lazy(['.zip'],async()=>(await import('./other')).zipAdapter),
   lazy(['.eml'],async()=>(await import('./other')).emailAdapter),
   lazy(['.ics'],async()=>(await import('./other')).calendarAdapter),

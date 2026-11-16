@@ -9,3 +9,5 @@ vendor/pdfjs/web/**
 *.vsix
 node_modules/**
 test-file/**
+
+!docs/pptx-viewer-analysis.md
