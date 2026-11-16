@@ -104,7 +104,7 @@ export function createSlideSvg(deck:Presentation,slide:PresentationSlide,link?:(
 }
 interface Api {postMessage(message:unknown):void;getState?():unknown;setState?(state:unknown):void}
 interface ViewState {resource?:string;slide?:number;zoom?:number;sidebar?:boolean;notes?:boolean;text?:boolean}
-export function renderSlides(body:HTMLElement,bar:HTMLElement,presentation:Presentation|undefined,resource:string,api:Api):()=>void {
+export function renderSlides(body:HTMLElement,presentation:Presentation|undefined,resource:string,api:Api):()=>void {
  if(!presentation?.slides.length){body.append(element('p','empty','No slides found.'));return ()=>{};}
  const deck:Presentation=presentation;
  const saved=api.getState?.() as ViewState|undefined;const state:ViewState=saved?.resource===resource?saved:{resource};
@@ -198,7 +198,6 @@ export function renderSlides(body:HTMLElement,bar:HTMLElement,presentation:Prese
   }catch(error){if(!disposed)status.textContent=error instanceof Error?error.message:String(error);}
   finally{if(objectUrl){URL.revokeObjectURL(objectUrl);urls.delete(objectUrl);}exportButton.disabled=copyButton.disabled=false;}
  }
- // Keep controls within the dedicated slide workspace; the shared header supplies Reload.
- bar.classList.add('ppt-header');update();
- return ()=>{disposed=true;document.removeEventListener('fullscreenchange',fullscreenChange);if(presenting)stopPresentation();observer.disconnect();resizeObserver.disconnect();window.removeEventListener('keydown',keydown);urls.forEach(u=>URL.revokeObjectURL(u));bar.classList.remove('ppt-header');};
+ update();
+ return ()=>{disposed=true;document.removeEventListener('fullscreenchange',fullscreenChange);if(presenting)stopPresentation();observer.disconnect();resizeObserver.disconnect();window.removeEventListener('keydown',keydown);urls.forEach(u=>URL.revokeObjectURL(u));};
 }
