@@ -104,6 +104,16 @@ export function createSlideSvg(deck:Presentation,slide:PresentationSlide,link?:(
 }
 interface Api {postMessage(message:unknown):void;getState?():unknown;setState?(state:unknown):void}
 interface ViewState {resource?:string;slide?:number;zoom?:number;sidebar?:boolean;notes?:boolean;text?:boolean}
+type ToolbarIcon='slides'|'previous'|'next'|'zoom-out'|'fit'|'zoom-in'|'notes'|'text'|'save'|'copy'|'present'|'exit';
+function toolbarIcon(name:ToolbarIcon):HTMLElement|SVGSVGElement {
+ if(name==='fit'||name==='copy'){
+  const icon=svg('svg',{viewBox:'0 0 16 16',class:'ppt-icon','aria-hidden':'true',focusable:'false',fill:'none',stroke:'currentColor','stroke-width':1.25,'stroke-linecap':'round','stroke-linejoin':'round'});
+  if(name==='fit')icon.append(svg('path',{d:'M5 2H2v3m9-3h3v3M2 11v3h3m9-3v3h-3'}),svg('rect',{x:4.5,y:5,width:7,height:6,rx:.5}));
+  else icon.append(svg('rect',{x:5.5,y:5.5,width:8,height:8,rx:1}),svg('path',{d:'M10.5 3.5v-1h-8v8h1'}));
+  return icon;
+ }
+ const icon=element('span',`ppt-icon ppt-icon-${name}`);icon.setAttribute('aria-hidden','true');return icon;
+}
 export function renderSlides(body:HTMLElement,presentation:Presentation|undefined,resource:string,api:Api):()=>void {
  if(!presentation?.slides.length){body.append(element('p','empty','No slides found.'));return ()=>{};}
  const deck:Presentation=presentation;
@@ -114,20 +124,22 @@ export function renderSlides(body:HTMLElement,presentation:Presentation|undefine
  const list=element('nav','ppt-thumbnails');list.setAttribute('aria-label','Slides');side.append(search,list);
  const main=element('section','ppt-main'),controls=element('div','ppt-controls'),stage=element('div','ppt-stage'),surface=element('div','ppt-surface'),details=element('section','ppt-details');stage.tabIndex=0;stage.setAttribute('aria-label','Slide canvas. Arrow keys navigate; Ctrl plus or minus zooms.');stage.append(surface);main.append(controls,stage,details);layout.append(side,main);body.append(layout);
  const status=element('span','ppt-status');status.setAttribute('role','status');const page=element('input','ppt-page');page.type='number';page.min='1';page.max=String(deck.slides.length);page.setAttribute('aria-label','Slide number');
- const button=(label:string,action:()=>void,title=label)=>{const b=element('button','button',label);b.type='button';b.title=title;b.onclick=action;controls.append(b);return b;};
- const toggle=button('Slides',()=>{sidebar=!sidebar;update();});
- const prev=button('←',()=>go(current-1),'Previous slide (Left Arrow)');controls.append(page,element('span','muted',`/ ${deck.slides.length}`));const next=button('→',()=>go(current+1),'Next slide (Right Arrow)');
- button('−',()=>setZoom((zoom||fitScale())/1.2),'Zoom out (Ctrl+-)');const zoomLabel=button('Fit',()=>setZoom(0),'Fit slide (Ctrl+0)');button('+',()=>setZoom((zoom||fitScale())*1.2),'Zoom in (Ctrl++)');
- const notesButton=button('Notes',()=>{notes=!notes;update();});const textButton=button('Text',()=>{textMode=!textMode;update();});
- const exportButton=button('Save PNG',()=>{void exportPng(false);});const copyButton=button('Copy PNG',()=>{void exportPng(true);});controls.append(status);
+ const button=(label:string,icon:ToolbarIcon,action:()=>void,title=label)=>{const b=element('button','button ppt-icon-button');b.type='button';b.title=title;b.setAttribute('aria-label',label);b.append(toolbarIcon(icon));b.onclick=action;controls.append(b);return b;};
+ const toggle=button('Slides','slides',()=>{sidebar=!sidebar;update();},'Show or hide slide thumbnails');
+ const prev=button('Previous slide','previous',()=>go(current-1),'Previous slide (Left Arrow)');controls.append(page,element('span','muted',`/ ${deck.slides.length}`));const next=button('Next slide','next',()=>go(current+1),'Next slide (Right Arrow)');
+ button('Zoom out','zoom-out',()=>setZoom((zoom||fitScale())/1.2),'Zoom out (Ctrl+-)');button('Fit slide','fit',()=>setZoom(0),'Fit slide (Ctrl+0)');
+ const zoomLabel=element('span','ppt-zoom-value');zoomLabel.setAttribute('aria-label','Zoom level');controls.append(zoomLabel);
+ button('Zoom in','zoom-in',()=>setZoom((zoom||fitScale())*1.2),'Zoom in (Ctrl++)');
+ const notesButton=button('Notes','notes',()=>{notes=!notes;update();},'Show or hide speaker notes');const textButton=button('Text','text',()=>{textMode=!textMode;update();},'Show or hide extracted slide text');
+ const exportButton=button('Save PNG','save',()=>{void exportPng(false);},'Save current slide as PNG');const copyButton=button('Copy PNG','copy',()=>{void exportPng(true);},'Copy current slide as PNG');controls.append(status);
  let presenting=false,nativePresentation=false;
- const presentButton=button('Present',()=>{void startPresentation();},'Present current slide fullscreen');
+ const presentButton=button('Present','present',()=>{void startPresentation();},'Present current slide fullscreen');
  const presentationControls=element('nav','ppt-presentation-controls');presentationControls.hidden=true;presentationControls.setAttribute('aria-label','Presentation controls');
- const presentationButton=(label:string,title:string,action:()=>void)=>{const b=element('button','button',label);b.type='button';b.title=title;b.setAttribute('aria-label',title);b.onclick=action;presentationControls.append(b);return b;};
- const presentationPrev=presentationButton('←','Previous slide',()=>go(current-1));
+ const presentationButton=(icon:ToolbarIcon,title:string,action:()=>void)=>{const b=element('button','button ppt-icon-button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.append(toolbarIcon(icon));b.onclick=action;presentationControls.append(b);return b;};
+ const presentationPrev=presentationButton('previous','Previous slide',()=>go(current-1));
  const presentationCount=element('span','ppt-presentation-count');presentationCount.setAttribute('aria-live','polite');presentationControls.append(presentationCount);
- const presentationNext=presentationButton('→','Next slide',()=>go(current+1));
- presentationButton('Exit','Exit presentation (Esc)',stopPresentation);stage.append(presentationControls);
+ const presentationNext=presentationButton('next','Next slide',()=>go(current+1));
+ presentationButton('exit','Exit presentation (Esc)',stopPresentation);stage.append(presentationControls);
  async function startPresentation(){
   if(presenting||disposed)return;
   presenting=true;stage.classList.add('ppt-presenting');presentationControls.hidden=false;stage.focus({preventScroll:true});stage.scrollTo(0,0);resize();
@@ -151,7 +163,7 @@ export function renderSlides(body:HTMLElement,presentation:Presentation|undefine
  const thumbs=deck.slides.map((s,i)=>{const b=element('button','ppt-thumb');b.type='button';b.setAttribute('aria-label',`Slide ${i+1}: ${s.title}`);b.append(element('span','ppt-thumb-label',`${i+1}${s.hidden?' · hidden':''}  ${s.title}`));b.onclick=()=>go(i);list.append(b);return b;});
  const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){const i=thumbs.indexOf(entry.target as HTMLButtonElement);if(i>=0){const image=createSlideSvg(deck,deck.slides[i]);image.setAttribute('aria-hidden','true');thumbs[i].prepend(image);observer.unobserve(entry.target);}}},{root:list,rootMargin:'150px'});thumbs.forEach(b=>observer.observe(b));
  const fitScale=()=>Math.max(.01,Math.min((stage.clientWidth-(presenting?0:48))/deck.width,(stage.clientHeight-(presenting?0:48))/deck.height));
- function resize(){if(disposed)return;const scale=presenting?fitScale():zoom||fitScale();surface.style.width=`${deck.width*scale}px`;surface.style.height=`${deck.height*scale}px`;zoomLabel.textContent=zoom?`${Math.round(zoom*100)}%`:'Fit';}
+ function resize(){if(disposed)return;const scale=presenting?fitScale():zoom||fitScale();surface.style.width=`${deck.width*scale}px`;surface.style.height=`${deck.height*scale}px`;zoomLabel.textContent=`${Math.round(scale*100)}%`;zoomLabel.title=zoom?'Zoom level':'Fit to available space';}
  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(stage);
  function setZoom(value:number){zoom=value===0?0:Math.max(.1,Math.min(5,value));resize();save();}
  function update(){
