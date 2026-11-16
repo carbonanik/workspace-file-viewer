@@ -39,9 +39,11 @@ Open this folder in VS Code, select **Run and Debug → Run Workspace Viewer Ext
 Build a VSIX for local installation:
 
 ```bash
-npm run package:vsix
-code --install-extension workspace-file-viewer-0.1.8.vsix
+./build.sh
+./install.sh
 ```
+
+`build.sh` installs dependencies with `npm ci` when `node_modules` is missing, checks TypeScript, and packages the extension. `install.sh` builds a fresh VSIX and installs it using the `code` command. Both scripts work from any directory. Extra install arguments are forwarded to VS Code, for example `./install.sh --profile "Development"`.
 
 Set a real, unique `publisher` in `package.json` before publishing to the Marketplace.
 
