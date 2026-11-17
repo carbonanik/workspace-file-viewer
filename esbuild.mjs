@@ -17,10 +17,16 @@ const browser = {
  entryPoints:{viewer:'src/webview/main.ts',pdfViewer:'src/webview/pdf.ts'},outdir:'dist',minify:true,bundle:true,platform:'browser',format:'iife',target:'es2022',sourcemap:true,
  logLevel:'info'
 };
+// DOCX has its own small bundle and no shipped source maps or font collection.
+const docxBrowser={entryPoints:{docxViewer:'src/webview/docx.ts'},outdir:'dist',minify:true,bundle:true,platform:'browser',format:'iife',target:'es2022',sourcemap:false,logLevel:'info'};
 if (watch) {
- const contexts=await Promise.all([esbuild.context(host),esbuild.context(browser)]);
+ const contexts=await Promise.all([esbuild.context(host),esbuild.context(browser),esbuild.context(docxBrowser)]);
  await Promise.all(contexts.map(c=>c.watch()));
-} else await Promise.all([esbuild.build(host),esbuild.build(browser)]);
+} else await Promise.all([esbuild.build(host),esbuild.build(browser),esbuild.build(docxBrowser)]);
+await copyFile('src/webview/docx.css','dist/docx.css');
+await mkdir('dist/docx-licenses',{recursive:true});
+await copyFile('node_modules/docx-preview/LICENSE','dist/docx-licenses/docx-preview-LICENSE');
+await copyFile('node_modules/jszip/LICENSE.markdown','dist/docx-licenses/JSZip-LICENSE');
 await copyFile('src/webview/styles.css','dist/styles.css');
 await copyFile('src/webview/pdf.css','dist/pdf.css');
 await cp('vendor/pdfjs/web','dist/pdfjs/web',{recursive:true});

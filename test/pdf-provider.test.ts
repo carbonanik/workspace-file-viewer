@@ -149,3 +149,21 @@ test('PowerPoint hyperlinks route only explicit HTTP(S) URLs through VS Code',as
  const h=await harness('deck.pptx');for(const url of ['command:workbench.action.quit','javascript:alert(1)','file:///private/file','data:text/plain,hello'])await h.receive({type:'presentationLink',url});assert.equal(h.opened.length,0);
  await h.receive({type:'presentationLink',url:'https://example.com/reference'});assert.deepEqual(h.opened,['https://example.com/reference']);h.close();await h.receive({type:'presentationLink',url:'https://example.com/closed'});assert.equal(h.opened.length,1);
 });
+
+test('DOCX opens its isolated renderer, preserves bytes, validates links, and saves only an unchanged copy',async()=>{
+ const h=await harness('Styled.DOCX');
+ assert.match(h.webview.html,/docxViewer\.js/);assert.match(h.webview.html,/docx\.css/);assert.match(h.webview.html,/style-src 'nonce-/);
+ assert.doesNotMatch(h.webview.html,/script-src[^;]*'unsafe-inline'/);
+ assert.deepEqual(Array.from(h.webview.options.localResourceRoots,(uri:any)=>uri.path),['/extension/dist']);
+ const zip=new JSZip();zip.file('word/document.xml','<document>Document</document>');
+ const bytes=await zip.generateAsync({type:'uint8array'});h.setData(bytes);
+ await h.receive({type:'ready'});
+ assert.equal(h.sent[0].preview.kind,'document');assert.equal(h.sent[0].preview.docx.base64,Buffer.from(bytes).toString('base64'));
+ await h.receive({type:'docxLink',url:'javascript:alert(1)'});await h.receive({type:'docxLink',url:'file:///etc/passwd'});assert.equal(h.opened.length,0);
+ await h.receive({type:'docxLink',url:'https://example.com/doc'});assert.equal(h.opened.length,1);
+ h.setSaveTarget('/workspace/Styled-copy.docx');await h.receive({type:'docxSaveCopy'});
+ assert.equal(h.writes.length,1);assert.deepEqual(Buffer.from(h.writes[0][1]),Buffer.from(bytes));
+ h.setSaveTarget('/workspace/Styled.DOCX');await h.receive({type:'docxSaveCopy'});assert.equal(h.writes.length,1);assert.equal(h.sent.at(-1).type,'hostError');
+ h.changes.change(h.uri('/workspace/Styled.DOCX'));await new Promise(resolve=>setTimeout(resolve,200));assert.equal(h.sent.filter(m=>m.type==='preview').length,2);
+ h.close();assert.equal(h.watcherDisposed,true);
+});

@@ -189,10 +189,10 @@
     "package:vsix": "npm run build && node scripts/package-vsix.mjs"
   },
   "dependencies": {
+    "docx-preview": "0.4.1",
     "exceljs": "^4.4.0",
     "fast-xml-parser": "^5.12.1",
     "jszip": "^3.10.1",
-    "mammoth": "^1.10.0",
     "papaparse": "^5.5.3",
     "pdfjs-dist": "5.7.284",
     "postal-mime": "^2.7.2",

@@ -8,6 +8,7 @@ export interface Preview {
   description?: string;
   notice?: string;
   text?: string;
+  docx?: {base64:string};
   font?: {base64:string};
   tables?: TableData[];
   presentation?: import('./presentation').Presentation;

@@ -14,7 +14,7 @@ A modular, **read-only** VS Code file previewer for office documents, spreadshee
 | `.ttf` | Editable sample text, size control (12–120 px), character samples, and specimens at seven sizes | Browser-supported TrueType fonts only; no glyph map or font editing |
 | `.csv`, `.tsv` | Grid, sheet search | Preview capped, delimiter/data typing basic |
 | `.xlsx`, `.xls`, `.xlsm` | Sheet grid | Cell values only; no charts/formatting; macros never run |
-| `.docx` | Extracted document text | No exact layout or pictures |
+| `.docx` | Styled pages, images, tables, headers/footers, notes, outline, search, comments and tracked-change display | Uses document page breaks; automatic Word pagination is unavailable |
 | `.pptx`, `.ppsx`, `.pptm`, `.ppsm`, `.potx`, `.potm` | Visual slides, thumbnails, search, zoom/pan, notes and PNG export | Best-effort OOXML rendering; advanced content may be approximated |
 | `.zip` | Archive file listing | No extraction; does not support `.rar` or `.7z` yet |
 | `.eml` | Headers and plain text body | Embedded HTML and attachments are not opened |
@@ -70,7 +70,7 @@ src/
     pdf.ts              PDF routing (viewer renders with PDF.js)
     fonts.ts            TrueType validation and local font data
     spreadsheets.ts     CSV/TSV, XLSX/XLS/XLSM
-    documents.ts        DOCX text; PowerPoint adapter re-export
+    documents.ts        DOCX package transport; PowerPoint adapter re-export
     presentations.ts    OOXML PowerPoint scene parsing
     other.ts            ZIP, EML, ICS
     database.ts         SQLite read-only in-memory tables
@@ -171,4 +171,14 @@ and limitations](docs/pptx-viewer-analysis.md).
 
 ## Roadmap
 
-Add advanced PowerPoint fidelity, DOCX layout, XLS spreadsheet formatting, additional archive decoders, media previews, virtualized rows, a reusable worker architecture, automated fixture tests, and VS Code Web extension support.
+Add advanced PowerPoint fidelity, automatic DOCX pagination, XLS spreadsheet formatting, additional archive decoders, media previews, virtualized rows, a reusable worker architecture, automated fixture tests, and VS Code Web extension support.
+
+### DOCX viewer
+
+DOCX files open in a read-only paginated viewer powered by `docx-preview` 0.4.1 and plain TypeScript. It includes page navigation, fit width/fit page and percentage zoom, search across formatted text, a heading outline, a comments panel, document properties, tracked-change display, save copy, and automatic reload when the file changes. Ctrl/Cmd+F opens search; Page Up/Down changes pages, and Home/End jumps to the first/last page when the document has focus.
+
+Document CSS is isolated in a sandboxed frame. HTML altChunks, external media and unsafe links are disabled. The original document is never modified; compatibility fixes run on an in-memory copy. These fixes preserve paragraph style inheritance, map legacy symbol bullets to Unicode, fill PAGE/NUMPAGES fields with rendered page counts, and restore image descriptions. The package bundles no React runtime or font collection.
+
+Pagination follows explicit page breaks, saved Word page-break markers and supported section settings. It does not reproduce Word’s automatic overflow pagination. Available system fonts and embedded document fonts affect wrapping. Complex fields, drawings, revision types and unsupported OOXML can differ from Word; the Show changes control uses docx-preview’s experimental insertion/deletion rendering. Comments are readable without editing or reply controls.
+
+The DOCX browser regression check uses the sample `test-file/Viewer Styling and Images.docx`. After `npm run build`, run `node test/docx-browser.cjs` with Playwright and Chromium installed separately for development. If using existing installations, set `PLAYWRIGHT_MODULE` to the Playwright module path and `CHROMIUM_EXECUTABLE` to the browser executable. The check covers the five pages, image descriptions, typography, bullets, page fields, search across formatting runs, navigation, links, reload, comments, tracked changes, and malformed documents. These development tools are not shipped in the extension.

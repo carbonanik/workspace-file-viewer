@@ -12,6 +12,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
  openCustomDocument(uri:vscode.Uri):Document{return new Document(uri);}
  async resolveCustomEditor(doc:Document,panel:vscode.WebviewPanel):Promise<void>{
   const isPdf=extensionOf(doc.uri.path)==='.pdf';
+  const isDocx=extensionOf(doc.uri.path)==='.docx';
   const isPresentation=['.pptx','.ppsx','.pptm','.ppsm','.potx','.potm'].includes(extensionOf(doc.uri.path));
   panel.iconPath=vscode.Uri.joinPath(this.context.extensionUri,'resources','icon-small.png');
   // VS Code authorizes descendants of resource roots, not the root URI itself.
@@ -37,6 +38,19 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
   const dispose=panel.webview.onDidReceiveMessage(async message=>{
    if(message?.type==='ready'){ready=true;await send();}
    if(message?.type==='reload')await send();
+   if(isDocx&&!closed){
+    try{
+     if(message?.type==='docxLink'&&typeof message.url==='string'&&message.url.length<8192&&/^(https?:\/\/|mailto:)/i.test(message.url))await vscode.env.openExternal(vscode.Uri.parse(message.url));
+     if(message?.type==='docxSaveCopy'){
+      const name=basename(doc.uri.path).replace(/\.docx$/i,'-copy.docx');
+      const target=await vscode.window.showSaveDialog({defaultUri:vscode.Uri.joinPath(doc.uri,'..',name),filters:{'Word document':['docx']},saveLabel:'Save Copy'});
+      if(target){
+       if(String(target)===String(doc.uri))throw new Error('Choose a different file to preserve the source document.');
+       const data=await vscode.workspace.fs.readFile(doc.uri);await vscode.workspace.fs.writeFile(target,data);
+      }
+     }
+    }catch(err){void vscode.window.showErrorMessage(err instanceof Error?err.message:String(err));}
+   }
    if(isPresentation&&!closed){
     try{
      if(message?.type==='presentationLink'&&typeof message.url==='string'&&message.url.length<8192&&/^https?:\/\//i.test(message.url))await vscode.env.openExternal(vscode.Uri.parse(message.url));
@@ -74,7 +88,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
    }
   });
   panel.onDidDispose(()=>dispose.dispose());
-  if(isPdf||isPresentation){
+  if(isPdf||isPresentation||isDocx){
    // RelativePattern supports remote/virtual workspaces and treats file names
    // containing glob characters literally by filtering events by URI.
    const watcher=vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.joinPath(doc.uri,'..'),'*'));
@@ -88,7 +102,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
    const settings=vscode.workspace.onDidChangeConfiguration(event=>{if(event.affectsConfiguration('workspaceViewer.pdf'))void send();});
    panel.onDidDispose(()=>{clearTimeout(timer);settings.dispose();subscriptions.forEach(item=>item.dispose());});
   }
-  panel.webview.html=html(panel.webview,this.context.extensionUri,isPdf);
+  panel.webview.html=html(panel.webview,this.context.extensionUri,isPdf,isDocx);
  }
 }
 export function activate(context:vscode.ExtensionContext){

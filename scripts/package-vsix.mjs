@@ -23,7 +23,7 @@ readme = readme.replace(/\[([^\]]+)\]\(docs\/pptx-viewer-analysis\.md\)/g, '$1 (
 await writeFile(new URL('../dist/README.vsix.md', import.meta.url), readme);
 const result = spawnSync(process.execPath, [
   fileURLToPath(new URL('../node_modules/@vscode/vsce/vsce', import.meta.url)),
-  'package', '--no-dependencies', '--readme-path', 'dist/README.vsix.md',
+  'package', '--allow-missing-repository', '--no-dependencies', '--readme-path', 'dist/README.vsix.md',
   ...process.argv.slice(2),
 ], {cwd: root, stdio: 'inherit'});
 if (result.error) throw result.error;
