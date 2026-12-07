@@ -1,12 +1,13 @@
 import esbuild from 'esbuild';
-import { mkdir, copyFile, cp, readFile } from 'node:fs/promises';
+import { mkdir, copyFile, cp, readFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 const watch = process.argv.includes('--watch');
 await mkdir('dist', {recursive:true});
 const host = {
- entryPoints:{extension:'src/extension.ts',spreadsheets:'src/adapters/spreadsheets.ts',documents:'src/adapters/documents.ts',other:'src/adapters/other.ts',database:'src/adapters/database.ts'},outdir:'dist',bundle:true,platform:'node',format:'cjs',target:'node20',sourcemap:true,
- external:['vscode','./sql-wasm.js'],logLevel:'info',
+ entryPoints:{extension:'src/extension.ts',spreadsheets:'src/adapters/spreadsheets.ts',documents:'src/adapters/documents.ts',other:'src/adapters/other.ts',database:'src/adapters/database.ts',sqliteWorker:'src/sqlite/worker.ts'},outdir:'dist',bundle:true,platform:'node',format:'cjs',target:'node20',sourcemap:true,
+ external:['vscode','node-sqlite3-wasm'],logLevel:'info',
  plugins:[{name:'defer-format-parsers',setup(build){
+  build.onResolve({filter:/^node-sqlite3-wasm$/},()=>({path:'./sqlite/node-sqlite3-wasm.js',external:true}));
   // Keep heavy format parsers out of the extension activation bundle entirely.
   build.onResolve({filter:/^\.\/(spreadsheets|documents|other|database)$/},args=>{
    if(args.kind==='dynamic-import' && /[/\\]adapters[/\\]index\.ts$/.test(args.importer))return {path:args.path+'.js',external:true};
@@ -33,10 +34,12 @@ await cp('vendor/pdfjs/web','dist/pdfjs/web',{recursive:true});
 const pdfVersion=JSON.parse(await readFile('node_modules/pdfjs-dist/package.json','utf8')).version;
 if(pdfVersion!=='5.7.284')throw new Error('Update vendor/pdfjs alongside pdfjs-dist; the full viewer and API must match (expected 5.7.284).');
 const worker='node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs';
-const sqlRuntime='node_modules/sql.js/dist/sql-wasm.js';
-const sqlWasm='node_modules/sql.js/dist/sql-wasm.wasm';
-if(existsSync(sqlRuntime)) await copyFile(sqlRuntime,'dist/sql-wasm.js');
-if(existsSync(sqlWasm)) await copyFile(sqlWasm,'dist/sql-wasm.wasm');
+await mkdir('dist/sqlite',{recursive:true});
+await copyFile('node_modules/node-sqlite3-wasm/dist/node-sqlite3-wasm.js','dist/sqlite/node-sqlite3-wasm.js');
+await copyFile('node_modules/node-sqlite3-wasm/dist/node-sqlite3-wasm.wasm','dist/sqlite/node-sqlite3-wasm.wasm');
+await copyFile('node_modules/node-sqlite3-wasm/LICENSE','dist/sqlite/LICENSE');
+// Remove obsolete assets from previous builds so incremental packages stay lean.
+await Promise.all(['sql-wasm.js','sql-wasm.wasm'].map(file=>rm('dist/'+file,{force:true})));
 if (existsSync(worker)) await copyFile(worker,'dist/pdf.worker.min.mjs');
 
 for(const directory of ['cmaps','standard_fonts','wasm','iccs']) await cp(`node_modules/pdfjs-dist/${directory}`,`dist/pdfjs/${directory}`,{recursive:true});

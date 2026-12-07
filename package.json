@@ -3,7 +3,7 @@
   "displayName": "Workspace File Viewer",
   "icon": "resources/icon.png",
   "description": "Read-only previews of office, data, archive, email, calendar, TrueType font and SQLite files inside VS Code.",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "publisher": "local-dev",
   "private": true,
   "license": "MIT",
@@ -103,6 +103,9 @@
           },
           {
             "filenamePattern": "*.db"
+          },
+          {
+            "filenamePattern": "*.db3"
           }
         ],
         "priority": "default"
@@ -123,7 +126,7 @@
           "default": 1500,
           "minimum": 100,
           "maximum": 10000,
-          "description": "Maximum spreadsheet/database rows to preview per table."
+          "description": "Maximum spreadsheet rows to preview per table. SQLite uses database-level pagination."
         },
         "workspaceViewer.maxArchiveEntries": {
           "type": "number",
@@ -193,16 +196,15 @@
     "exceljs": "^4.4.0",
     "fast-xml-parser": "^5.12.1",
     "jszip": "^3.10.1",
+    "node-sqlite3-wasm": "0.8.61",
     "papaparse": "^5.5.3",
     "pdfjs-dist": "5.7.284",
     "postal-mime": "^2.7.2",
-    "sql.js": "^1.13.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/papaparse": "^5.3.16",
-    "@types/sql.js": "^1.4.9",
     "@types/vscode": "^1.96.0",
     "@vscode/vsce": "^3.6.0",
     "esbuild": "^0.25.0",

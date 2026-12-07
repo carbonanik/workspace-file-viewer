@@ -4,6 +4,8 @@ import {createRegistry} from './adapters';
 import {extensionOf,previewLimit} from './core/types';
 import {html} from './core/html';
 import {pdfDefaults} from './core/pdfSettings';
+import {SQLITE_EXTENSIONS} from './core/sqlite';
+import {resolveSqlite} from './sqlite/provider';
 const VIEW='workspaceViewer.preview';
 class Document implements vscode.CustomDocument {constructor(public readonly uri:vscode.Uri){}dispose(){} }
 class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
@@ -17,6 +19,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
   panel.iconPath=vscode.Uri.joinPath(this.context.extensionUri,'resources','icon-small.png');
   // VS Code authorizes descendants of resource roots, not the root URI itself.
   panel.webview.options={enableScripts:true,localResourceRoots:[vscode.Uri.joinPath(this.context.extensionUri,'dist'),...(isPdf?[vscode.Uri.joinPath(doc.uri,'..')]:[])]};
+  if(SQLITE_EXTENSIONS.includes(extensionOf(doc.uri.path))){resolveSqlite(doc.uri,panel);panel.webview.html=html(panel.webview,this.context.extensionUri);return;}
   let ready=false;let closed=false;let sequence=0;
   panel.onDidDispose(()=>{closed=true;});
   const send=async()=>{

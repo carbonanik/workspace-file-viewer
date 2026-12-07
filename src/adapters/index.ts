@@ -17,7 +17,7 @@ export function createRegistry():AdapterRegistry {
   lazy(['.zip'],async()=>(await import('./other')).zipAdapter),
   lazy(['.eml'],async()=>(await import('./other')).emailAdapter),
   lazy(['.ics'],async()=>(await import('./other')).calendarAdapter),
-  lazy(['.sqlite','.sqlite3','.db'],async()=>(await import('./database')).databaseAdapter)
+  lazy(['.sqlite','.sqlite3','.db','.db3'],async()=>(await import('./database')).databaseAdapter)
  ])r.register(a);
  return r;
 }
