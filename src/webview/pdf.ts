@@ -4,8 +4,7 @@ import type {PdfDefaults} from '../core/pdfSettings';
 import {listenForPdfViewerLoaded} from './pdfStartup';
 
 interface ViewState {
- resource:string;page:number;scale:string;left:number;top:number;rotation:number;
- scrollMode:number;spreadMode:number;sidebar:number;cursor:number;
+ resource:string;page:number;scale:string;left:number;top:number;sidebar:number;
 }
 interface OpenMessage {type:'pdfOpen';resource:string;name:string;url:string;defaults:PdfDefaults;}
 // The generic viewer is a separately vendored JavaScript application. Keep its
@@ -49,15 +48,14 @@ function saveState(location?:any){
  const previous=state?.resource===current.resource?state:undefined;
  state={resource:current.resource,page:location?.pageNumber??viewer.currentPageNumber,
   scale:String(location?.scale??(Number.isFinite(Number(viewer.currentScaleValue))?viewer.currentScale*100:viewer.currentScaleValue)),left:location?.left??previous?.left??0,top:location?.top??previous?.top??0,
-  rotation:viewer.pagesRotation,scrollMode:viewer.scrollMode,spreadMode:viewer.spreadMode,
-  sidebar:app.viewsManager.visibleView,cursor:app.pdfCursorTools.activeTool};
+  sidebar:app.viewsManager.visibleView};
  vscode.setState(state);
 }
 function savedView(resource:string):ViewState|undefined {
  if(!state||state.resource!==resource)return;
  // Only accept the small numeric/hash vocabulary understood by PDF.js.
  if(!Number.isInteger(state.page)||state.page<1||! /^(\d+(?:\.\d+)?|auto|page-actual|page-fit|page-width)$/.test(state.scale))return;
- if(![state.left,state.top,state.rotation,state.scrollMode,state.spreadMode,state.sidebar,state.cursor].every(Number.isFinite))return;
+ if(![state.left,state.top,state.sidebar].every(Number.isFinite))return;
  return state;
 }
 function bytes(data:Uint8Array){
@@ -88,18 +86,13 @@ async function open(message:OpenMessage,request:number){
   const defaults=message.defaults;
   window.PDFViewerApplicationOptions.setAll({
    defaultZoomValue:saved?(Number.isFinite(Number(saved.scale))?String(Number(saved.scale)/100):saved.scale):defaults.scale,
-   cursorToolOnLoad:saved?.cursor??(defaults.cursor==='hand'?1:0),
-   scrollModeOnLoad:saved?.scrollMode??{vertical:0,horizontal:1,wrapped:2,page:3}[defaults.scrollMode],
-   spreadModeOnLoad:saved?.spreadMode??{none:0,odd:1,even:2}[defaults.spreadMode],
    sidebarViewOnLoad:saved?.sidebar??(defaults.sidebar?1:0),viewOnLoad:1,
   });
   app.initialBookmark=saved?`page=${saved.page}&zoom=${saved.scale},${saved.left},${saved.top}`:'';
   const initialized=()=>{
    if(saved){
-    app.pdfViewer.pagesRotation=saved.rotation;
     app.pdfLinkService.setHash(`page=${Math.min(saved.page,app.pdfDocument.numPages)}&zoom=${saved.scale},${saved.left},${saved.top}`);
    }
-   app.pdfCursorTools.switchTool(saved?.cursor??(defaults.cursor==='hand'?1:0));
    restoring=false;
    app.eventBus.off('documentinit',initialized);
   };
@@ -130,7 +123,7 @@ const ready=new Promise<void>((resolve,reject)=>{
    app.downloadManager.downloadData=(data:Uint8Array,name:string)=>download(data,name);
    app.downloadManager.openOrDownloadData=(data:Uint8Array,name:string)=>{download(data,name);return false;};
    app.eventBus.on('updateviewarea',({location}:any)=>saveState(location));
-   for(const event of ['rotationchanging','scrollmodechanged','spreadmodechanged','sidebarviewchanged','cursortoolchanged'])app.eventBus.on(event,()=>saveState());
+   app.eventBus.on('sidebarviewchanged',()=>saveState());
    app.eventBus.on('pagerendered',()=>{
     if(!firstPage)return;firstPage=false;
     console.info('[Workspace Viewer PDF]',{workerMode:'web-worker',workerReadyMs:Math.round(workerReady-started),firstPageMs:Math.round(performance.now()-started),navigationToFirstPageMs:Math.round(performance.now())});

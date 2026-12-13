@@ -84,13 +84,16 @@ test('PDFs in nested directories with spaces pass the webview resource permissio
  assert.equal(h.sent[0].type,'pdfOpen');assert.equal(h.reads,0);
 });
 
-test('PDF viewer includes the complete viewer UI, dialogs and restricted CSP',async()=>{
+test('PDF viewer keeps reader controls and removes editing and layout options',async()=>{
  const h=await harness();
- for(const id of ['findInput','viewer','viewsManager','passwordDialog','documentPropertiesDialog','printServiceDialog','editorFreeText','cursorHandTool','scrollHorizontal','spreadOdd'])assert.ok(h.webview.html.includes(`id="${id}"`),id);
+ for(const id of ['findInput','viewer','viewsManager','passwordDialog','documentPropertiesDialog','printServiceDialog'])assert.ok(h.webview.html.includes(`id="${id}"`),id);
+ for(const id of ['thumbnailsViewMenu','outlinesViewMenu'])assert.match(h.webview.html,new RegExp(`id="${id}"[^>]*role="option"`),id);
+ for(const id of ['attachmentsViewMenu','layersViewMenu'])assert.match(h.webview.html,new RegExp(`id="${id}"[^>]*hidden`),id);
+ for(const id of ['editorModeButtons','editorHighlightButton','editorFreeTextButton','editorInkButton','editorStampButton','editorStampAddImage','pageRotateCw','pageRotateCcw','cursorSelectTool','cursorHandTool','scrollPage','scrollVertical','scrollHorizontal','scrollWrapped','spreadNone','spreadOdd','spreadEven','imageAltTextSettings','altTextSettingsDialog'])assert.doesNotMatch(h.webview.html,new RegExp(`id="${id}"`),id);
  assert.match(h.webview.html,/worker-src blob:/);
  assert.doesNotMatch(h.webview.html,/script-src[^;]*'unsafe-inline'/);
  await h.receive({type:'ready'});
- assert.equal(h.sent[0].defaults.scale,'auto');assert.equal(h.sent[0].defaults.scrollMode,'vertical');
+ assert.equal(h.sent[0].defaults.scale,'auto');assert.equal(h.sent[0].defaults.sidebar,false);
 });
 
 test('PDF file watcher debounces changes, filters other files and is disposed',async()=>{

@@ -26,7 +26,7 @@ function pdfHtml(webview:vscode.Webview,extensionUri:vscode.Uri):string {
  const resource=(...parts:string[])=>String(webview.asWebviewUri(vscode.Uri.joinPath(extensionUri,'dist',...parts)));
  const base=resource('pdfjs','web')+'/';
  const template=readFileSync(join(extensionUri.fsPath,'dist','pdfjs','web','viewer.html'),'utf8');
- // Keep Mozilla's complete, version-matched viewer DOM, including dialogs.
+ // Use the trimmed, version-matched viewer DOM and its supported dialogs.
  const body=template.slice(template.indexOf('<body'),template.lastIndexOf('</html>'));
  const config=JSON.stringify({worker:resource('pdf.worker.min.mjs'),assets:resource('pdfjs')+'/'}).replaceAll('<','\\u003c');
  return `<!doctype html><html lang="en" dir="ltr" mozdisallowselectionprint><head>

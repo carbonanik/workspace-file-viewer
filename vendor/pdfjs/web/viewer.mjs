@@ -5442,11 +5442,6 @@ const SpreadMode = {
   ODD: 1,
   EVEN: 2
 };
-const CursorTool = {
-  SELECT: 0,
-  HAND: 1,
-  ZOOM: 2
-};
 const AutoPrintRegExp = /\bprint\s*\(/;
 function scrollIntoView(element, spot) {
   let parent = element.offsetParent;
@@ -5994,10 +5989,6 @@ const defaultOptions = {
     value: "",
     kind: OptionKind.VIEWER + OptionKind.PREFERENCE
   },
-  cursorToolOnLoad: {
-    value: 0,
-    kind: OptionKind.VIEWER + OptionKind.PREFERENCE
-  },
   debuggerSrc: {
     value: "./debugger.mjs",
     kind: OptionKind.VIEWER
@@ -6361,7 +6352,6 @@ const {
   AnnotationType,
   applyOpacity,
   build,
-  ColorPicker,
   createValidAbsoluteUrl,
   CSSConstants,
   DOMSVGFactory,
@@ -9166,136 +9156,6 @@ class NewAltTextManager {
     this.#finish();
   }
 }
-class ImageAltTextSettings {
-  #createModelButton;
-  #dialog;
-  #eventBus;
-  #mlManager;
-  #overlayManager;
-  #showAltTextDialogButton;
-  constructor({
-    dialog,
-    createModelButton,
-    learnMore,
-    closeButton,
-    showAltTextDialogButton
-  }, overlayManager, eventBus, mlManager) {
-    this.#dialog = dialog;
-    this.#createModelButton = createModelButton;
-    this.#showAltTextDialogButton = showAltTextDialogButton;
-    this.#overlayManager = overlayManager;
-    this.#eventBus = eventBus;
-    this.#mlManager = mlManager;
-    const {
-      altTextLearnMoreUrl
-    } = mlManager;
-    if (altTextLearnMoreUrl) {
-      learnMore.href = altTextLearnMoreUrl;
-    }
-    dialog.addEventListener("contextmenu", noContextMenu);
-    createModelButton.addEventListener("click", async e => {
-      const checked = this.#togglePref("enableGuessAltText", e);
-      await (checked ? this.#download(true) : this.#delete(true));
-      await mlManager.toggleService("altText", checked);
-      this.#reportTelemetry({
-        type: "stamp",
-        action: "pdfjs.image.alt_text.settings_ai_generation_check",
-        data: {
-          status: checked
-        }
-      });
-    });
-    showAltTextDialogButton.addEventListener("click", e => {
-      const checked = this.#togglePref("enableNewAltTextWhenAddingImage", e);
-      this.#reportTelemetry({
-        type: "stamp",
-        action: "pdfjs.image.alt_text.settings_edit_alt_text_check",
-        data: {
-          status: checked
-        }
-      });
-    });
-    closeButton.addEventListener("click", this.#finish.bind(this));
-    learnMore.addEventListener("click", () => {
-      this.#reportTelemetry({
-        type: "stamp",
-        action: "pdfjs.image.alt_text.info",
-        data: {
-          topic: "ai_generation"
-        }
-      });
-    });
-    eventBus._on("enablealttextmodeldownload", ({
-      value
-    }) => {
-      if (value) {
-        this.#download(false);
-      } else {
-        this.#delete(false);
-      }
-    });
-    this.#overlayManager.register(dialog);
-  }
-  #reportTelemetry(data) {
-    this.#eventBus.dispatch("reporttelemetry", {
-      source: this,
-      details: {
-        type: "editing",
-        data
-      }
-    });
-  }
-  async #download(isFromUI = false) {
-    if (isFromUI) {
-      await this.#mlManager.downloadModel("altText");
-      this.#setPref("enableGuessAltText", true);
-      this.#mlManager.toggleService("altText", true);
-      this.#setPref("enableAltTextModelDownload", true);
-    }
-  }
-  async #delete(isFromUI = false) {
-    if (isFromUI) {
-      await this.#mlManager.deleteModel("altText");
-      this.#setPref("enableGuessAltText", false);
-      this.#setPref("enableAltTextModelDownload", false);
-    }
-    this.#createModelButton.setAttribute("aria-pressed", false);
-  }
-  async open({
-    enableGuessAltText,
-    enableNewAltTextWhenAddingImage
-  }) {
-    const {
-      enableAltTextModelDownload
-    } = this.#mlManager;
-    this.#createModelButton.setAttribute("aria-pressed", enableAltTextModelDownload && enableGuessAltText);
-    this.#showAltTextDialogButton.setAttribute("aria-pressed", enableNewAltTextWhenAddingImage);
-    await this.#overlayManager.open(this.#dialog);
-    this.#reportTelemetry({
-      type: "stamp",
-      action: "pdfjs.image.alt_text.settings_displayed"
-    });
-  }
-  #togglePref(name, {
-    target
-  }) {
-    const checked = target.getAttribute("aria-pressed") !== "true";
-    this.#setPref(name, checked);
-    target.setAttribute("aria-pressed", checked);
-    return checked;
-  }
-  #setPref(name, value) {
-    this.#eventBus.dispatch("setpreference", {
-      source: this,
-      name,
-      value
-    });
-  }
-  #finish() {
-    this.#overlayManager.closeIfActive(this.#dialog);
-  }
-}
-
 ;// ./web/alt_text_manager.js
 
 class AltTextManager {
@@ -9548,149 +9408,6 @@ class AltTextManager {
     this.#finish();
     this.#svgElement?.remove();
     this.#svgElement = this.#rectElement = null;
-  }
-}
-
-;// ./web/annotation_editor_params.js
-
-class AnnotationEditorParams {
-  constructor(options, eventBus) {
-    this.eventBus = eventBus;
-    this.#bindListeners(options);
-  }
-  #bindListeners({
-    editorFreeTextFontSize,
-    editorFreeTextColor,
-    editorInkColor,
-    editorInkThickness,
-    editorInkOpacity,
-    editorStampAddImage,
-    editorFreeHighlightThickness,
-    editorHighlightShowAll,
-    editorSignatureAddSignature
-  }) {
-    const {
-      eventBus
-    } = this;
-    const dispatchEvent = (typeStr, value) => {
-      eventBus.dispatch("switchannotationeditorparams", {
-        source: this,
-        type: AnnotationEditorParamsType[typeStr],
-        value
-      });
-    };
-    editorFreeTextFontSize.addEventListener("input", function () {
-      dispatchEvent("FREETEXT_SIZE", this.valueAsNumber);
-    });
-    editorFreeTextColor.addEventListener("input", function () {
-      dispatchEvent("FREETEXT_COLOR", this.value);
-    });
-    let updateInkColor, updateInkOpacity;
-    if (FeatureTest.isAlphaColorInputSupported) {
-      editorInkColor.setAttribute("alpha", "");
-      editorInkOpacity.closest(".editorParamsSetter").remove();
-      let currentInkColor = "#000000";
-      let currentInkOpacity = 1;
-      editorInkColor.addEventListener("input", function () {
-        const rgba = getRGBA(this.value);
-        if (!rgba) {
-          return;
-        }
-        const [r, g, b, opacity] = rgba;
-        const hex = Util.makeHexColor(r, g, b);
-        currentInkColor = hex;
-        currentInkOpacity = opacity;
-        dispatchEvent("INK_COLOR_AND_OPACITY", {
-          color: hex,
-          opacity
-        });
-      });
-      updateInkColor = value => {
-        currentInkColor = value;
-        const alphaHex = Util.hexNums[Math.round(currentInkOpacity * 255)];
-        editorInkColor.value = currentInkColor + alphaHex;
-      };
-      updateInkOpacity = value => {
-        currentInkOpacity = value;
-        const alphaHex = Util.hexNums[Math.round(currentInkOpacity * 255)];
-        editorInkColor.value = currentInkColor + alphaHex;
-      };
-    } else {
-      editorInkColor.addEventListener("input", function () {
-        dispatchEvent("INK_COLOR", this.value);
-      });
-      editorInkOpacity.addEventListener("input", function () {
-        dispatchEvent("INK_OPACITY", this.valueAsNumber);
-      });
-      updateInkColor = value => {
-        editorInkColor.value = value;
-      };
-      updateInkOpacity = value => {
-        editorInkOpacity.value = value;
-      };
-    }
-    editorInkThickness.addEventListener("input", function () {
-      dispatchEvent("INK_THICKNESS", this.valueAsNumber);
-    });
-    editorStampAddImage.addEventListener("click", () => {
-      eventBus.dispatch("reporttelemetry", {
-        source: this,
-        details: {
-          type: "editing",
-          data: {
-            action: "pdfjs.image.add_image_click"
-          }
-        }
-      });
-      dispatchEvent("CREATE");
-    });
-    editorFreeHighlightThickness.addEventListener("input", function () {
-      dispatchEvent("HIGHLIGHT_THICKNESS", this.valueAsNumber);
-    });
-    editorHighlightShowAll.addEventListener("click", function () {
-      const checked = this.getAttribute("aria-pressed") === "true";
-      this.setAttribute("aria-pressed", !checked);
-      dispatchEvent("HIGHLIGHT_SHOW_ALL", !checked);
-    });
-    editorSignatureAddSignature.addEventListener("click", () => {
-      dispatchEvent("CREATE");
-    });
-    eventBus._on("annotationeditorparamschanged", evt => {
-      for (const [type, value] of evt.details) {
-        switch (type) {
-          case AnnotationEditorParamsType.FREETEXT_SIZE:
-            editorFreeTextFontSize.value = value;
-            break;
-          case AnnotationEditorParamsType.FREETEXT_COLOR:
-            editorFreeTextColor.value = value;
-            break;
-          case AnnotationEditorParamsType.INK_COLOR:
-            updateInkColor(value);
-            break;
-          case AnnotationEditorParamsType.INK_THICKNESS:
-            editorInkThickness.value = value;
-            break;
-          case AnnotationEditorParamsType.INK_OPACITY:
-            updateInkOpacity(value);
-            break;
-          case AnnotationEditorParamsType.HIGHLIGHT_COLOR:
-            eventBus.dispatch("mainhighlightcolorpickerupdatecolor", {
-              source: this,
-              value
-            });
-            break;
-          case AnnotationEditorParamsType.HIGHLIGHT_THICKNESS:
-            editorFreeHighlightThickness.value = value;
-            break;
-          case AnnotationEditorParamsType.HIGHLIGHT_FREE:
-            editorFreeHighlightThickness.disabled = !value;
-            break;
-          case AnnotationEditorParamsType.HIGHLIGHT_SHOW_ALL:
-            editorHighlightShowAll.setAttribute("aria-pressed", value);
-            break;
-        }
-      }
-    });
   }
 }
 
@@ -11554,229 +11271,6 @@ class PDFAttachmentViewer extends BaseTreeViewer {
         keepRenderedCapability: true
       });
     });
-  }
-}
-
-;// ./web/grab_to_pan.js
-
-const CSS_CLASS_GRAB = "grab-to-pan-grab";
-class GrabToPan {
-  #activateAC = null;
-  #mouseDownAC = null;
-  #scrollAC = null;
-  constructor({
-    element
-  }) {
-    this.element = element;
-    this.document = element.ownerDocument;
-    const overlay = this.overlay = document.createElement("div");
-    overlay.className = "grab-to-pan-grabbing";
-  }
-  activate() {
-    if (!this.#activateAC) {
-      this.#activateAC = new AbortController();
-      this.element.addEventListener("mousedown", this.#onMouseDown.bind(this), {
-        capture: true,
-        signal: this.#activateAC.signal
-      });
-      this.element.classList.add(CSS_CLASS_GRAB);
-    }
-  }
-  deactivate() {
-    if (this.#activateAC) {
-      this.#activateAC.abort();
-      this.#activateAC = null;
-      this.#endPan();
-      this.element.classList.remove(CSS_CLASS_GRAB);
-    }
-  }
-  toggle() {
-    if (this.#activateAC) {
-      this.deactivate();
-    } else {
-      this.activate();
-    }
-  }
-  ignoreTarget(node) {
-    return node.matches("a[href], a[href] *, input, textarea, button, button *, select, option");
-  }
-  #onMouseDown(event) {
-    if (event.button !== 0 || this.ignoreTarget(event.target)) {
-      return;
-    }
-    if (event.originalTarget) {
-      try {
-        event.originalTarget.tagName;
-      } catch {
-        return;
-      }
-    }
-    this.scrollLeftStart = this.element.scrollLeft;
-    this.scrollTopStart = this.element.scrollTop;
-    this.clientXStart = event.clientX;
-    this.clientYStart = event.clientY;
-    this.#mouseDownAC = new AbortController();
-    const boundEndPan = this.#endPan.bind(this),
-      mouseOpts = {
-        capture: true,
-        signal: this.#mouseDownAC.signal
-      };
-    this.document.addEventListener("mousemove", this.#onMouseMove.bind(this), mouseOpts);
-    this.document.addEventListener("mouseup", boundEndPan, mouseOpts);
-    this.#scrollAC = new AbortController();
-    this.element.addEventListener("scroll", boundEndPan, {
-      capture: true,
-      signal: this.#scrollAC.signal
-    });
-    stopEvent(event);
-    const focusedElement = document.activeElement;
-    if (focusedElement && !focusedElement.contains(event.target)) {
-      focusedElement.blur();
-    }
-  }
-  #onMouseMove(event) {
-    this.#scrollAC?.abort();
-    this.#scrollAC = null;
-    if (!(event.buttons & 1)) {
-      this.#endPan();
-      return;
-    }
-    const xDiff = event.clientX - this.clientXStart;
-    const yDiff = event.clientY - this.clientYStart;
-    this.element.scrollTo({
-      top: this.scrollTopStart - yDiff,
-      left: this.scrollLeftStart - xDiff,
-      behavior: "instant"
-    });
-    if (!this.overlay.parentNode) {
-      document.body.append(this.overlay);
-    }
-  }
-  #endPan() {
-    this.#mouseDownAC?.abort();
-    this.#mouseDownAC = null;
-    this.#scrollAC?.abort();
-    this.#scrollAC = null;
-    this.overlay.remove();
-  }
-}
-
-;// ./web/pdf_cursor_tools.js
-
-
-
-class PDFCursorTools {
-  #active = CursorTool.SELECT;
-  #prevActive = null;
-  constructor({
-    container,
-    eventBus,
-    cursorToolOnLoad = CursorTool.SELECT
-  }) {
-    this.container = container;
-    this.eventBus = eventBus;
-    this.#addEventListeners();
-    Promise.resolve().then(() => {
-      this.switchTool(cursorToolOnLoad);
-    });
-  }
-  get activeTool() {
-    return this.#active;
-  }
-  switchTool(tool) {
-    if (this.#prevActive !== null) {
-      return;
-    }
-    this.#switchTool(tool);
-  }
-  #switchTool(tool, disabled = false) {
-    if (tool === this.#active) {
-      if (this.#prevActive !== null) {
-        this.eventBus.dispatch("cursortoolchanged", {
-          source: this,
-          tool,
-          disabled
-        });
-      }
-      return;
-    }
-    const disableActiveTool = () => {
-      switch (this.#active) {
-        case CursorTool.SELECT:
-          break;
-        case CursorTool.HAND:
-          this._handTool.deactivate();
-          break;
-        case CursorTool.ZOOM:
-      }
-    };
-    switch (tool) {
-      case CursorTool.SELECT:
-        disableActiveTool();
-        break;
-      case CursorTool.HAND:
-        disableActiveTool();
-        this._handTool.activate();
-        break;
-      case CursorTool.ZOOM:
-      default:
-        console.error(`switchTool: "${tool}" is an unsupported value.`);
-        return;
-    }
-    this.#active = tool;
-    this.eventBus.dispatch("cursortoolchanged", {
-      source: this,
-      tool,
-      disabled
-    });
-  }
-  #addEventListeners() {
-    this.eventBus._on("switchcursortool", evt => {
-      if (!evt.reset) {
-        this.switchTool(evt.tool);
-      } else if (this.#prevActive !== null) {
-        annotationEditorMode = AnnotationEditorType.NONE;
-        presentationModeState = PresentationModeState.NORMAL;
-        enableActive();
-      }
-    });
-    let annotationEditorMode = AnnotationEditorType.NONE,
-      presentationModeState = PresentationModeState.NORMAL;
-    const disableActive = () => {
-      this.#prevActive ??= this.#active;
-      this.#switchTool(CursorTool.SELECT, true);
-    };
-    const enableActive = () => {
-      if (this.#prevActive !== null && annotationEditorMode === AnnotationEditorType.NONE && presentationModeState === PresentationModeState.NORMAL) {
-        this.#switchTool(this.#prevActive);
-        this.#prevActive = null;
-      }
-    };
-    this.eventBus._on("annotationeditormodechanged", ({
-      mode
-    }) => {
-      annotationEditorMode = mode;
-      if (mode === AnnotationEditorType.NONE) {
-        enableActive();
-      } else {
-        disableActive();
-      }
-    });
-    this.eventBus._on("presentationmodechanged", ({
-      state
-    }) => {
-      presentationModeState = state;
-      if (state === PresentationModeState.NORMAL) {
-        enableActive();
-      } else if (state === PresentationModeState.FULLSCREEN) {
-        disableActive();
-      }
-    });
-  }
-  get _handTool() {
-    return shadow(this, "_handTool", new GrabToPan({
-      element: this.container
-    }));
   }
 }
 
@@ -21715,81 +21209,6 @@ class SecondaryToolbar {
       eventName: "lastpage",
       close: true
     }, {
-      element: options.pageRotateCwButton,
-      eventName: "rotatecw",
-      close: false
-    }, {
-      element: options.pageRotateCcwButton,
-      eventName: "rotateccw",
-      close: false
-    }, {
-      element: options.cursorSelectToolButton,
-      eventName: "switchcursortool",
-      eventDetails: {
-        tool: CursorTool.SELECT
-      },
-      close: true
-    }, {
-      element: options.cursorHandToolButton,
-      eventName: "switchcursortool",
-      eventDetails: {
-        tool: CursorTool.HAND
-      },
-      close: true
-    }, {
-      element: options.scrollPageButton,
-      eventName: "switchscrollmode",
-      eventDetails: {
-        mode: ScrollMode.PAGE
-      },
-      close: true
-    }, {
-      element: options.scrollVerticalButton,
-      eventName: "switchscrollmode",
-      eventDetails: {
-        mode: ScrollMode.VERTICAL
-      },
-      close: true
-    }, {
-      element: options.scrollHorizontalButton,
-      eventName: "switchscrollmode",
-      eventDetails: {
-        mode: ScrollMode.HORIZONTAL
-      },
-      close: true
-    }, {
-      element: options.scrollWrappedButton,
-      eventName: "switchscrollmode",
-      eventDetails: {
-        mode: ScrollMode.WRAPPED
-      },
-      close: true
-    }, {
-      element: options.spreadNoneButton,
-      eventName: "switchspreadmode",
-      eventDetails: {
-        mode: SpreadMode.NONE
-      },
-      close: true
-    }, {
-      element: options.spreadOddButton,
-      eventName: "switchspreadmode",
-      eventDetails: {
-        mode: SpreadMode.ODD
-      },
-      close: true
-    }, {
-      element: options.spreadEvenButton,
-      eventName: "switchspreadmode",
-      eventDetails: {
-        mode: SpreadMode.EVEN
-      },
-      close: true
-    }, {
-      element: options.imageAltTextSettingsButton,
-      eventName: "imagealttextsettings",
-      close: true
-    }, {
       element: options.documentPropertiesButton,
       eventName: "documentproperties",
       close: true
@@ -21819,28 +21238,14 @@ class SecondaryToolbar {
     this.pageNumber = 0;
     this.pagesCount = 0;
     this.#updateUIState();
-    this.eventBus.dispatch("switchcursortool", {
-      source: this,
-      reset: true
-    });
-    this.#scrollModeChanged({
-      mode: ScrollMode.VERTICAL
-    });
-    this.#spreadModeChanged({
-      mode: SpreadMode.NONE
-    });
   }
   #updateUIState() {
     const {
       firstPageButton,
-      lastPageButton,
-      pageRotateCwButton,
-      pageRotateCcwButton
+      lastPageButton
     } = this.#opts;
     firstPageButton.disabled = this.pageNumber <= 1;
     lastPageButton.disabled = this.pageNumber >= this.pagesCount;
-    pageRotateCwButton.disabled = this.pagesCount === 0;
-    pageRotateCcwButton.disabled = this.pagesCount === 0;
   }
   #bindListeners(buttons) {
     const {
@@ -21877,60 +21282,6 @@ class SecondaryToolbar {
         });
       });
     }
-    eventBus._on("cursortoolchanged", this.#cursorToolChanged.bind(this));
-    eventBus._on("scrollmodechanged", this.#scrollModeChanged.bind(this));
-    eventBus._on("spreadmodechanged", this.#spreadModeChanged.bind(this));
-  }
-  #cursorToolChanged({
-    tool,
-    disabled
-  }) {
-    const {
-      cursorSelectToolButton,
-      cursorHandToolButton
-    } = this.#opts;
-    toggleCheckedBtn(cursorSelectToolButton, tool === CursorTool.SELECT);
-    toggleCheckedBtn(cursorHandToolButton, tool === CursorTool.HAND);
-    cursorSelectToolButton.disabled = disabled;
-    cursorHandToolButton.disabled = disabled;
-  }
-  #scrollModeChanged({
-    mode
-  }) {
-    const {
-      scrollPageButton,
-      scrollVerticalButton,
-      scrollHorizontalButton,
-      scrollWrappedButton,
-      spreadNoneButton,
-      spreadOddButton,
-      spreadEvenButton
-    } = this.#opts;
-    toggleCheckedBtn(scrollPageButton, mode === ScrollMode.PAGE);
-    toggleCheckedBtn(scrollVerticalButton, mode === ScrollMode.VERTICAL);
-    toggleCheckedBtn(scrollHorizontalButton, mode === ScrollMode.HORIZONTAL);
-    toggleCheckedBtn(scrollWrappedButton, mode === ScrollMode.WRAPPED);
-    const forceScrollModePage = this.pagesCount > PagesCountLimit.FORCE_SCROLL_MODE_PAGE;
-    scrollPageButton.disabled = forceScrollModePage;
-    scrollVerticalButton.disabled = forceScrollModePage;
-    scrollHorizontalButton.disabled = forceScrollModePage;
-    scrollWrappedButton.disabled = forceScrollModePage;
-    const isHorizontal = mode === ScrollMode.HORIZONTAL;
-    spreadNoneButton.disabled = isHorizontal;
-    spreadOddButton.disabled = isHorizontal;
-    spreadEvenButton.disabled = isHorizontal;
-  }
-  #spreadModeChanged({
-    mode
-  }) {
-    const {
-      spreadNoneButton,
-      spreadOddButton,
-      spreadEvenButton
-    } = this.#opts;
-    toggleCheckedBtn(spreadNoneButton, mode === SpreadMode.NONE);
-    toggleCheckedBtn(spreadOddButton, mode === SpreadMode.ODD);
-    toggleCheckedBtn(spreadEvenButton, mode === SpreadMode.EVEN);
   }
   open() {
     if (this.opened) {
@@ -22867,7 +22218,6 @@ class EditDescriptionDialog {
 
 
 class Toolbar {
-  #colorPicker = null;
   #opts;
   constructor(options, eventBus, toolbarDensity = 0) {
     this.#opts = options;
@@ -22890,78 +22240,6 @@ class Toolbar {
     }, {
       element: options.download,
       eventName: "download"
-    }, {
-      element: options.editorCommentButton,
-      eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorCommentButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.POPUP;
-        }
-      }
-    }, {
-      element: options.editorFreeTextButton,
-      eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorFreeTextButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.FREETEXT;
-        }
-      }
-    }, {
-      element: options.editorHighlightButton,
-      eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorHighlightButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.HIGHLIGHT;
-        }
-      }
-    }, {
-      element: options.editorInkButton,
-      eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorInkButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.INK;
-        }
-      }
-    }, {
-      element: options.editorStampButton,
-      eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorStampButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.STAMP;
-        }
-      },
-      telemetry: {
-        type: "editing",
-        data: {
-          action: "pdfjs.image.icon_click"
-        }
-      }
-    }, {
-      element: options.editorSignatureButton,
-      eventName: "switchannotationeditormode",
-      eventDetails: {
-        get mode() {
-          const {
-            classList
-          } = options.editorSignatureButton;
-          return classList.contains("toggled") ? AnnotationEditorType.NONE : AnnotationEditorType.SIGNATURE;
-        }
-      }
     }];
     this.#bindListeners(buttons);
     this.#updateToolbarDensity({
@@ -22999,7 +22277,6 @@ class Toolbar {
     this.#updateUIState(false);
   }
   reset() {
-    this.#colorPicker = null;
     this.pageNumber = 0;
     this.pageLabel = null;
     this.hasPageLabels = false;
@@ -23008,17 +22285,12 @@ class Toolbar {
     this.pageScale = DEFAULT_SCALE;
     this.#updateUIState(true);
     this.updateLoadingIndicatorState();
-    this.#editorModeChanged({
-      mode: AnnotationEditorType.DISABLE
-    });
   }
   #bindListeners(buttons) {
     const {
       eventBus
     } = this;
     const {
-      editorHighlightColorPicker,
-      editorHighlightButton,
       pageNumber,
       scaleSelect
     } = this.#opts;
@@ -23079,58 +22351,7 @@ class Toolbar {
       }
     });
     scaleSelect.oncontextmenu = noContextMenu;
-    eventBus._on("annotationeditormodechanged", this.#editorModeChanged.bind(this));
-    eventBus._on("showannotationeditorui", ({
-      mode
-    }) => {
-      switch (mode) {
-        case AnnotationEditorType.HIGHLIGHT:
-          editorHighlightButton.click();
-          break;
-      }
-    });
     eventBus._on("toolbardensity", this.#updateToolbarDensity.bind(this));
-    if (editorHighlightColorPicker) {
-      eventBus._on("annotationeditoruimanager", ({
-        uiManager
-      }) => {
-        const cp = this.#colorPicker = new ColorPicker({
-          uiManager
-        });
-        uiManager.setMainHighlightColorPicker(cp);
-        editorHighlightColorPicker.append(cp.renderMainDropdown());
-      });
-      eventBus._on("mainhighlightcolorpickerupdatecolor", ({
-        value
-      }) => {
-        this.#colorPicker?.updateColor(value);
-      });
-    }
-  }
-  #editorModeChanged({
-    mode
-  }) {
-    const {
-      editorCommentButton,
-      editorCommentParamsToolbar,
-      editorFreeTextButton,
-      editorFreeTextParamsToolbar,
-      editorHighlightButton,
-      editorHighlightParamsToolbar,
-      editorInkButton,
-      editorInkParamsToolbar,
-      editorStampButton,
-      editorStampParamsToolbar,
-      editorSignatureButton,
-      editorSignatureParamsToolbar
-    } = this.#opts;
-    toggleExpandedBtn(editorCommentButton, mode === AnnotationEditorType.POPUP, editorCommentParamsToolbar);
-    toggleExpandedBtn(editorFreeTextButton, mode === AnnotationEditorType.FREETEXT, editorFreeTextParamsToolbar);
-    toggleExpandedBtn(editorHighlightButton, mode === AnnotationEditorType.HIGHLIGHT, editorHighlightParamsToolbar);
-    toggleExpandedBtn(editorInkButton, mode === AnnotationEditorType.INK, editorInkParamsToolbar);
-    toggleExpandedBtn(editorStampButton, mode === AnnotationEditorType.STAMP, editorStampParamsToolbar);
-    toggleExpandedBtn(editorSignatureButton, mode === AnnotationEditorType.SIGNATURE, editorSignatureParamsToolbar);
-    editorCommentButton.disabled = editorFreeTextButton.disabled = editorHighlightButton.disabled = editorInkButton.disabled = editorStampButton.disabled = editorSignatureButton.disabled = mode === AnnotationEditorType.DISABLE;
   }
   #updateUIState(resetNumPages = false) {
     const {
@@ -23673,7 +22894,6 @@ const PDFViewerApplication = {
   pdfOutlineViewer: null,
   pdfAttachmentViewer: null,
   pdfLayerViewer: null,
-  pdfCursorTools: null,
   pdfScriptingManager: null,
   store: null,
   downloadManager: null,
@@ -23683,8 +22903,6 @@ const PDFViewerApplication = {
   secondaryToolbar: null,
   eventBus: null,
   l10n: null,
-  annotationEditorParams: null,
-  imageAltTextSettings: null,
   isInitialViewSet: false,
   isViewerEmbedded: window.parent !== window,
   url: "",
@@ -23976,44 +23194,13 @@ const PDFViewerApplication = {
     if (!this.supportsIntegratedFind && appConfig.findBar) {
       this.findBar = new PDFFindBar(appConfig.findBar, appConfig.principalContainer, eventBus);
     }
-    if (appConfig.annotationEditorParams) {
-      if (annotationEditorMode !== AnnotationEditorType.DISABLE) {
-        const editorSignatureButton = appConfig.toolbar?.editorSignatureButton;
-        if (editorSignatureButton && AppOptions.get("enableSignatureEditor")) {
-          editorSignatureButton.parentElement.hidden = false;
-        }
-        const editorCommentButton = appConfig.toolbar?.editorCommentButton;
-        if (editorCommentButton && AppOptions.get("enableComment")) {
-          editorCommentButton.parentElement.hidden = false;
-        }
-        this.annotationEditorParams = new AnnotationEditorParams(appConfig.annotationEditorParams, eventBus);
-      } else {
-        for (const id of ["editorModeButtons", "editorModeSeparator"]) {
-          document.getElementById(id)?.classList.add("hidden");
-        }
-      }
-    }
-    if (mlManager && appConfig.secondaryToolbar?.imageAltTextSettingsButton) {
-      this.imageAltTextSettings = new ImageAltTextSettings(appConfig.altTextSettingsDialog, overlayManager, eventBus, mlManager);
-    }
     if (appConfig.documentProperties) {
       this.pdfDocumentProperties = new PDFDocumentProperties(appConfig.documentProperties, overlayManager, eventBus, l10n, () => this._docFilename, () => this._docTitle);
-    }
-    if (appConfig.secondaryToolbar?.cursorHandToolButton) {
-      this.pdfCursorTools = new PDFCursorTools({
-        container,
-        eventBus,
-        cursorToolOnLoad: AppOptions.get("cursorToolOnLoad")
-      });
     }
     if (appConfig.toolbar) {
       this.toolbar = new Toolbar(appConfig.toolbar, eventBus, AppOptions.get("toolbarDensity"));
     }
     if (appConfig.secondaryToolbar) {
-      if (AppOptions.get("enableAltText")) {
-        appConfig.secondaryToolbar.imageAltTextSettingsButton?.classList.remove("hidden");
-        appConfig.secondaryToolbar.imageAltTextSettingsSeparator?.classList.remove("hidden");
-      }
       this.secondaryToolbar = new SecondaryToolbar(appConfig.secondaryToolbar, eventBus);
     }
     if (this.supportsFullscreen && appConfig.secondaryToolbar?.presentationModeButton) {
@@ -24915,9 +24102,6 @@ const PDFViewerApplication = {
     this.forceRendering();
     this.setTitle();
   },
-  rotatePages(delta) {
-    this.pdfViewer.pagesRotation += delta;
-  },
   requestPresentationMode() {
     this.pdfPresentationMode?.request();
   },
@@ -24968,14 +24152,7 @@ const PDFViewerApplication = {
     eventBus._on("zoomreset", this.zoomReset.bind(this), opts);
     eventBus._on("pagenumberchanged", onPageNumberChanged.bind(this), opts);
     eventBus._on("scalechanged", evt => pdfViewer.currentScaleValue = evt.value, opts);
-    eventBus._on("rotatecw", this.rotatePages.bind(this, 90), opts);
-    eventBus._on("rotateccw", this.rotatePages.bind(this, -90), opts);
     eventBus._on("optionalcontentconfig", evt => pdfViewer.optionalContentConfigPromise = evt.promise, opts);
-    eventBus._on("switchscrollmode", evt => pdfViewer.scrollMode = evt.mode, opts);
-    eventBus._on("scrollmodechanged", onViewerModesChanged.bind(this, "scrollMode"), opts);
-    eventBus._on("switchspreadmode", evt => pdfViewer.spreadMode = evt.mode, opts);
-    eventBus._on("spreadmodechanged", onViewerModesChanged.bind(this, "spreadMode"), opts);
-    eventBus._on("imagealttextsettings", onImageAltTextSettings.bind(this), opts);
     eventBus._on("documentproperties", () => pdfDocumentProperties?.open(), opts);
     eventBus._on("findfromurlhash", onFindFromUrlHash.bind(this), opts);
     eventBus._on("updatefindmatchescount", onUpdateFindMatchesCount.bind(this), opts);
@@ -25322,11 +24499,6 @@ function onUpdateViewarea({
     this.appConfig.secondaryToolbar.viewBookmarkButton.href = this.pdfLinkService.getAnchorUrl(location.pdfOpenParams);
   }
 }
-function onViewerModesChanged(name, evt) {
-  if (this.isInitialViewSet && !this.pdfViewer.isInPresentationMode) {
-    this.store?.set(name, evt.mode).catch(() => {});
-  }
-}
 function onResize() {
   const {
     pdfDocument,
@@ -25366,12 +24538,6 @@ function onPageNumberChanged(evt) {
   if (evt.value !== pdfViewer.currentPageNumber.toString() && evt.value !== pdfViewer.currentPageLabel) {
     this.toolbar?.setPageNumber(pdfViewer.currentPageNumber, pdfViewer.currentPageLabel);
   }
-}
-function onImageAltTextSettings() {
-  this.imageAltTextSettings?.open({
-    enableGuessAltText: AppOptions.get("enableGuessAltText"),
-    enableNewAltTextWhenAddingImage: AppOptions.get("enableNewAltTextWhenAddingImage")
-  });
 }
 function onFindFromUrlHash(evt) {
   this.eventBus.dispatch("find", {
@@ -25730,15 +24896,6 @@ function onKeyDown(evt) {
           ensureViewerFocused = true;
         }
         break;
-      case 83:
-        this.pdfCursorTools?.switchTool(CursorTool.SELECT);
-        break;
-      case 72:
-        this.pdfCursorTools?.switchTool(CursorTool.HAND);
-        break;
-      case 82:
-        this.rotatePages(90);
-        break;
       case 115:
         this.viewsManager?.toggle();
         break;
@@ -25768,9 +24925,6 @@ function onKeyDown(evt) {
       case 40:
         this.moveCaret(false, true);
         handled = true;
-        break;
-      case 82:
-        this.rotatePages(-90);
         break;
     }
   }
@@ -25820,19 +24974,6 @@ function getViewerConfiguration() {
       zoomIn: document.getElementById("zoomInButton"),
       zoomOut: document.getElementById("zoomOutButton"),
       print: document.getElementById("printButton"),
-      editorCommentButton: document.getElementById("editorCommentButton"),
-      editorCommentParamsToolbar: document.getElementById("editorCommentParamsToolbar"),
-      editorFreeTextButton: document.getElementById("editorFreeTextButton"),
-      editorFreeTextParamsToolbar: document.getElementById("editorFreeTextParamsToolbar"),
-      editorHighlightButton: document.getElementById("editorHighlightButton"),
-      editorHighlightParamsToolbar: document.getElementById("editorHighlightParamsToolbar"),
-      editorHighlightColorPicker: document.getElementById("editorHighlightColorPicker"),
-      editorInkButton: document.getElementById("editorInkButton"),
-      editorInkParamsToolbar: document.getElementById("editorInkParamsToolbar"),
-      editorStampButton: document.getElementById("editorStampButton"),
-      editorStampParamsToolbar: document.getElementById("editorStampParamsToolbar"),
-      editorSignatureButton: document.getElementById("editorSignatureButton"),
-      editorSignatureParamsToolbar: document.getElementById("editorSignatureParamsToolbar"),
       download: document.getElementById("downloadButton")
     },
     secondaryToolbar: {
@@ -25845,19 +24986,6 @@ function getViewerConfiguration() {
       viewBookmarkButton: document.getElementById("viewBookmark"),
       firstPageButton: document.getElementById("firstPage"),
       lastPageButton: document.getElementById("lastPage"),
-      pageRotateCwButton: document.getElementById("pageRotateCw"),
-      pageRotateCcwButton: document.getElementById("pageRotateCcw"),
-      cursorSelectToolButton: document.getElementById("cursorSelectTool"),
-      cursorHandToolButton: document.getElementById("cursorHandTool"),
-      scrollPageButton: document.getElementById("scrollPage"),
-      scrollVerticalButton: document.getElementById("scrollVertical"),
-      scrollHorizontalButton: document.getElementById("scrollHorizontal"),
-      scrollWrappedButton: document.getElementById("scrollWrapped"),
-      spreadNoneButton: document.getElementById("spreadNone"),
-      spreadOddButton: document.getElementById("spreadOdd"),
-      spreadEvenButton: document.getElementById("spreadEven"),
-      imageAltTextSettingsButton: document.getElementById("imageAltTextSettings"),
-      imageAltTextSettingsSeparator: document.getElementById("imageAltTextSettingsSeparator"),
       documentPropertiesButton: document.getElementById("documentProperties")
     },
     viewsManager: {
@@ -25973,14 +25101,6 @@ function getViewerConfiguration() {
       notNowButton: document.getElementById("newAltTextNotNow"),
       saveButton: document.getElementById("newAltTextSave")
     },
-    altTextSettingsDialog: {
-      dialog: document.getElementById("altTextSettingsDialog"),
-      createModelButton: document.getElementById("createModelButton"),
-      learnMore: document.getElementById("altTextSettingsLearnMore"),
-      showAltTextDialogButton: document.getElementById("showAltTextDialogButton"),
-      altTextSettingsCloseButton: document.getElementById("altTextSettingsCloseButton"),
-      closeButton: document.getElementById("altTextSettingsCloseButton")
-    },
     addSignatureDialog: {
       dialog: document.getElementById("addSignatureDialog"),
       panels: document.getElementById("addSignatureActionContainer"),
@@ -26012,23 +25132,6 @@ function getViewerConfiguration() {
       editSignatureView: document.getElementById("editSignatureView"),
       cancelButton: document.getElementById("editSignatureCancelButton"),
       updateButton: document.getElementById("editSignatureUpdateButton")
-    },
-    annotationEditorParams: {
-      editorCommentsSidebar: document.getElementById("editorCommentsSidebar"),
-      editorCommentsSidebarCount: document.getElementById("editorCommentsSidebarCount"),
-      editorCommentsSidebarTitle: document.getElementById("editorCommentsSidebarTitle"),
-      editorCommentsSidebarCloseButton: document.getElementById("editorCommentsSidebarCloseButton"),
-      editorCommentsSidebarList: document.getElementById("editorCommentsSidebarList"),
-      editorCommentsSidebarResizer: document.getElementById("editorCommentsSidebarResizer"),
-      editorFreeTextFontSize: document.getElementById("editorFreeTextFontSize"),
-      editorFreeTextColor: document.getElementById("editorFreeTextColor"),
-      editorInkColor: document.getElementById("editorInkColor"),
-      editorInkThickness: document.getElementById("editorInkThickness"),
-      editorInkOpacity: document.getElementById("editorInkOpacity"),
-      editorStampAddImage: document.getElementById("editorStampAddImage"),
-      editorSignatureAddSignature: document.getElementById("editorSignatureAddSignature"),
-      editorFreeHighlightThickness: document.getElementById("editorFreeHighlightThickness"),
-      editorHighlightShowAll: document.getElementById("editorHighlightShowAll")
     },
     printContainer: document.getElementById("printContainer"),
     editorUndoBar: {

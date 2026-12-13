@@ -10,7 +10,7 @@ A modular, **read-only** VS Code file previewer for office documents, spreadshee
 
 | File types | Preview | Limitations |
 |---|---|---|
-| `.pdf` | Full PDF.js viewer: search, text selection, thumbnails, outline, attachments, layers, forms, annotations, zoom, rotation and page layouts | Source stays unchanged; save forms/annotations to a copy. Printing/fullscreen depend on the VS Code host |
+| `.pdf` | PDF.js viewer: search, text selection, thumbnails, outline, attachments, layers, forms, zoom and page navigation | Source stays unchanged; save form changes to a copy. Printing/fullscreen depend on the VS Code host |
 | `.ttf` | Editable sample text, size control (12–120 px), character samples, and specimens at seven sizes | Browser-supported TrueType fonts only; no glyph map or font editing |
 | `.csv`, `.tsv` | Grid, sheet search | Preview capped, delimiter/data typing basic |
 | `.xlsx`, `.xls`, `.xlsm` | Sheet grid | Cell values only; no charts/formatting; macros never run |
@@ -85,38 +85,33 @@ src/
 
 ## PDF viewer
 
-The PDF preview embeds Mozilla's complete PDF.js 5.7.284 viewer, following the
+The PDF preview embeds Mozilla's PDF.js 5.7.284 viewer, following the
 approach used by [vscode-pdfviewer](https://github.com/tomoki1207/vscode-pdfviewer).
 It includes:
 
 - Selectable/copyable text and document search, with highlight all, case, whole-word and diacritic options.
-- Continuous vertical, horizontal, wrapped and single-page scrolling; single, odd and even page spreads.
-- Page entry, first/last/previous/next page, zoom controls, fit page/width, rotation, selection and hand tools.
-- Thumbnails, document outline/bookmarks, embedded attachment export and optional-content layers.
+- Page entry, first/last/previous/next page, zoom controls, and fit page/width. Scrolling stays vertical with one page per row.
+- Thumbnails and document outline/bookmarks in the sidebar.
 - Password-protected PDFs, clickable links, document properties and multilingual viewer labels.
-- Form filling, text/ink/highlight/image annotations, and Save Copy through VS Code's native save dialog. The original PDF cannot be overwritten by the viewer.
+- Form filling and Save Copy through VS Code's native save dialog. The original PDF cannot be overwritten by the viewer; annotation editing controls are omitted.
 - PDF.js printing and presentation mode where the VS Code webview permits them.
-- Automatic reload when the file changes, plus page, zoom, scroll, rotation, sidebar, cursor and layout restoration. Hidden tabs retain the running viewer.
+- Automatic reload when the file changes, plus page, zoom and sidebar restoration. Hidden tabs retain the running viewer.
 - Open File, Reload PDF and Reopen as Text in the viewer's secondary menu.
 
 Configure the initial view in VS Code settings:
 
 ```json
 {
-  "workspaceViewer.pdf.default.cursor": "select",
   "workspaceViewer.pdf.default.scale": "auto",
-  "workspaceViewer.pdf.default.sidebar": false,
-  "workspaceViewer.pdf.default.scrollMode": "vertical",
-  "workspaceViewer.pdf.default.spreadMode": "none"
+  "workspaceViewer.pdf.default.sidebar": false
 }
 ```
 
 Scale accepts `auto`, `page-actual`, `page-fit`, `page-width`, or a positive
-scale such as `1.25` for 125%. The cursor can be `select` or `hand`; scrolling
-can be `vertical`, `horizontal`, `wrapped`, or `page`; spreads can be `none`,
-`odd`, or `even`. Saved view state takes precedence when reloading a document.
-PDF scripts and automatic AI model downloads are disabled. Passwords stay in
-the viewer and are requested again after reloading an encrypted document.
+scale such as `1.25` for 125%. Saved view state takes precedence when reloading
+a document. PDF scripts and automatic AI model downloads are disabled.
+Passwords stay in the viewer and are requested again after reloading an
+encrypted document.
 
 The PDF integration and dependency provenance are documented in
 `vendor/pdfjs/README.md`, with the upstream licenses retained in `vendor/` and

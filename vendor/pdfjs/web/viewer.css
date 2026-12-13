@@ -5285,47 +5285,6 @@
       align-self:stretch;
     }
 
-#altTextSettingsDialog{
-  padding:16px;
-}
-
-#altTextSettingsDialog #altTextSettingsContainer{
-    display:flex;
-    width:573px;
-    flex-direction:column;
-    gap:16px;
-  }
-
-:is(#altTextSettingsDialog #altTextSettingsContainer) .mainContainer{
-      gap:16px;
-    }
-
-:is(#altTextSettingsDialog #altTextSettingsContainer) .description{
-      color:var(--text-secondary-color);
-    }
-
-:is(#altTextSettingsDialog #altTextSettingsContainer) #aiModelSettings{
-      display:flex;
-      flex-direction:column;
-      gap:12px;
-    }
-
-:is(#altTextSettingsDialog #altTextSettingsContainer) #automaticAltText,:is(#altTextSettingsDialog #altTextSettingsContainer) #altTextEditor{
-      display:flex;
-      flex-direction:column;
-      gap:8px;
-    }
-
-:is(#altTextSettingsDialog #altTextSettingsContainer) #createModelDescription,:is(#altTextSettingsDialog #altTextSettingsContainer) #aiModelSettings,:is(#altTextSettingsDialog #altTextSettingsContainer) #showAltTextDialogDescription{
-      padding-inline-start:40px;
-    }
-
-:is(#altTextSettingsDialog #altTextSettingsContainer) #automaticSettings{
-      display:flex;
-      flex-direction:column;
-      gap:16px;
-    }
-
 button.hasPopupMenu[aria-expanded="true"] + menu{
     visibility:visible;
   }
@@ -7306,12 +7265,6 @@ button.hasPopupMenu[aria-expanded="false"] + menu{
   --dialog-button-hover-bg-color:var(--csstools-light-dark-toggle--23, rgb(12 12 13 / 0.3));
 
   --loading-icon:url(images/loading.svg);
-  --toolbarButton-editorComment-icon:url(images/comment-editButton.svg);
-  --toolbarButton-editorFreeText-icon:url(images/toolbarButton-editorFreeText.svg);
-  --toolbarButton-editorHighlight-icon:url(images/toolbarButton-editorHighlight.svg);
-  --toolbarButton-editorInk-icon:url(images/toolbarButton-editorInk.svg);
-  --toolbarButton-editorStamp-icon:url(images/toolbarButton-editorStamp.svg);
-  --toolbarButton-editorSignature-icon:url(images/toolbarButton-editorSignature.svg);
   --toolbarButton-menuArrow-icon:url(images/toolbarButton-menuArrow.svg);
   --toolbarButton-viewsManagerToggle-icon:url(images/toolbarButton-viewsManagerToggle.svg);
   --toolbarButton-secondaryToolbarToggle-icon:url(images/toolbarButton-secondaryToolbarToggle.svg);
@@ -7334,22 +7287,7 @@ button.hasPopupMenu[aria-expanded="false"] + menu{
   --findbarButton-next-icon:url(images/findbarButton-next.svg);
   --secondaryToolbarButton-firstPage-icon:url(images/secondaryToolbarButton-firstPage.svg);
   --secondaryToolbarButton-lastPage-icon:url(images/secondaryToolbarButton-lastPage.svg);
-  --secondaryToolbarButton-rotateCcw-icon:url(images/secondaryToolbarButton-rotateCcw.svg);
-  --secondaryToolbarButton-rotateCw-icon:url(images/secondaryToolbarButton-rotateCw.svg);
-  --secondaryToolbarButton-selectTool-icon:url(images/secondaryToolbarButton-selectTool.svg);
-  --secondaryToolbarButton-handTool-icon:url(images/secondaryToolbarButton-handTool.svg);
-  --secondaryToolbarButton-scrollPage-icon:url(images/secondaryToolbarButton-scrollPage.svg);
-  --secondaryToolbarButton-scrollVertical-icon:url(images/secondaryToolbarButton-scrollVertical.svg);
-  --secondaryToolbarButton-scrollHorizontal-icon:url(images/secondaryToolbarButton-scrollHorizontal.svg);
-  --secondaryToolbarButton-scrollWrapped-icon:url(images/secondaryToolbarButton-scrollWrapped.svg);
-  --secondaryToolbarButton-spreadNone-icon:url(images/secondaryToolbarButton-spreadNone.svg);
-  --secondaryToolbarButton-spreadOdd-icon:url(images/secondaryToolbarButton-spreadOdd.svg);
-  --secondaryToolbarButton-spreadEven-icon:url(images/secondaryToolbarButton-spreadEven.svg);
-  --secondaryToolbarButton-imageAltTextSettings-icon:var(
-    --toolbarButton-editorStamp-icon
-  );
   --secondaryToolbarButton-documentProperties-icon:url(images/secondaryToolbarButton-documentProperties.svg);
-  --editorParams-stampAddImage-icon:url(images/toolbarButton-zoomIn.svg);
   --comment-edit-button-icon:url(images/comment-editButton.svg);
 }
 
@@ -7785,37 +7723,6 @@ body.wait::before{
           mask-image:var(--toolbarButton-zoomIn-icon);
 }
 
-#editorCommentButton::before{
-  -webkit-mask-image:var(--toolbarButton-editorComment-icon);
-          mask-image:var(--toolbarButton-editorComment-icon);
-  transform:scaleX(var(--dir-factor));
-}
-
-#editorFreeTextButton::before{
-  -webkit-mask-image:var(--toolbarButton-editorFreeText-icon);
-          mask-image:var(--toolbarButton-editorFreeText-icon);
-}
-
-#editorHighlightButton::before{
-  -webkit-mask-image:var(--toolbarButton-editorHighlight-icon);
-          mask-image:var(--toolbarButton-editorHighlight-icon);
-}
-
-#editorInkButton::before{
-  -webkit-mask-image:var(--toolbarButton-editorInk-icon);
-          mask-image:var(--toolbarButton-editorInk-icon);
-}
-
-#editorStampButton::before{
-  -webkit-mask-image:var(--toolbarButton-editorStamp-icon);
-          mask-image:var(--toolbarButton-editorStamp-icon);
-}
-
-#editorSignatureButton::before{
-  -webkit-mask-image:var(--toolbarButton-editorSignature-icon);
-          mask-image:var(--toolbarButton-editorSignature-icon);
-}
-
 #printButton::before{
   -webkit-mask-image:var(--toolbarButton-print-icon);
           mask-image:var(--toolbarButton-print-icon);
@@ -8050,29 +7957,6 @@ dialog :link{
   margin-top:10px;
 }
 
-.grab-to-pan-grab{
-  cursor:grab !important;
-}
-
-.grab-to-pan-grab
-  *:not(input):not(textarea):not(button):not(select):not(:link){
-  cursor:inherit !important;
-}
-
-.grab-to-pan-grab:active,
-.grab-to-pan-grabbing{
-  cursor:grabbing !important;
-}
-
-.grab-to-pan-grabbing{
-  position:fixed;
-  background:rgb(0 0 0 / 0);
-  display:block;
-  inset:0;
-  overflow:hidden;
-  z-index:50000;
-}
-
 .toolbarButton{
   height:100%;
   aspect-ratio:1;
@@ -8218,11 +8102,6 @@ dialog :link{
     cursor:default;
   }
 
-:is(.toolbarButtonWithContainer .editorParamsToolbar) :is(#editorStampAddImage,#editorSignatureAddSignature)::before{
-      -webkit-mask-image:var(--editorParams-stampAddImage-icon);
-              mask-image:var(--editorParams-stampAddImage-icon);
-    }
-
 :is(.toolbarButtonWithContainer .editorParamsToolbar) .editorParamsLabel{
       flex:none;
       font:menu;
@@ -8326,66 +8205,6 @@ dialog :link{
 :is(#secondaryToolbar #secondaryToolbarButtonContainer) #lastPage::before{
       -webkit-mask-image:var(--secondaryToolbarButton-lastPage-icon);
               mask-image:var(--secondaryToolbarButton-lastPage-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #pageRotateCcw::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-rotateCcw-icon);
-              mask-image:var(--secondaryToolbarButton-rotateCcw-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #pageRotateCw::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-rotateCw-icon);
-              mask-image:var(--secondaryToolbarButton-rotateCw-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #cursorSelectTool::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-selectTool-icon);
-              mask-image:var(--secondaryToolbarButton-selectTool-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #cursorHandTool::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-handTool-icon);
-              mask-image:var(--secondaryToolbarButton-handTool-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #scrollPage::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-scrollPage-icon);
-              mask-image:var(--secondaryToolbarButton-scrollPage-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #scrollVertical::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-scrollVertical-icon);
-              mask-image:var(--secondaryToolbarButton-scrollVertical-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #scrollHorizontal::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-scrollHorizontal-icon);
-              mask-image:var(--secondaryToolbarButton-scrollHorizontal-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #scrollWrapped::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-scrollWrapped-icon);
-              mask-image:var(--secondaryToolbarButton-scrollWrapped-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #spreadNone::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-spreadNone-icon);
-              mask-image:var(--secondaryToolbarButton-spreadNone-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #spreadOdd::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-spreadOdd-icon);
-              mask-image:var(--secondaryToolbarButton-spreadOdd-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #spreadEven::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-spreadEven-icon);
-              mask-image:var(--secondaryToolbarButton-spreadEven-icon);
-    }
-
-:is(#secondaryToolbar #secondaryToolbarButtonContainer) #imageAltTextSettings::before{
-      -webkit-mask-image:var(--secondaryToolbarButton-imageAltTextSettings-icon);
-              mask-image:var(--secondaryToolbarButton-imageAltTextSettings-icon);
     }
 
 :is(#secondaryToolbar #secondaryToolbarButtonContainer) #documentProperties::before{

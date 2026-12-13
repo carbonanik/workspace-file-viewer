@@ -135,15 +135,6 @@
           "maximum": 10000,
           "description": "Maximum ZIP entries to list."
         },
-        "workspaceViewer.pdf.default.cursor": {
-          "type": "string",
-          "default": "select",
-          "description": "Default PDF cursor tool.",
-          "enum": [
-            "select",
-            "hand"
-          ]
-        },
         "workspaceViewer.pdf.default.scale": {
           "type": "string",
           "default": "auto",
@@ -154,27 +145,6 @@
           "type": "boolean",
           "default": false,
           "description": "Show the PDF thumbnails sidebar on first open."
-        },
-        "workspaceViewer.pdf.default.scrollMode": {
-          "type": "string",
-          "default": "vertical",
-          "description": "Default PDF scrolling layout.",
-          "enum": [
-            "vertical",
-            "horizontal",
-            "wrapped",
-            "page"
-          ]
-        },
-        "workspaceViewer.pdf.default.spreadMode": {
-          "type": "string",
-          "default": "none",
-          "description": "Default PDF two-page spread layout.",
-          "enum": [
-            "none",
-            "odd",
-            "even"
-          ]
         },
         "workspaceViewer.pptx.autoReload": {
           "type": "boolean",
