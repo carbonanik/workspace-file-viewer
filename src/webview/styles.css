@@ -63,3 +63,17 @@ span.ppt-icon{background:currentColor;mask:var(--ppt-icon) center/contain no-rep
 @media(max-width:800px){.db-workspace{padding:12px 12px 0;gap:10px}.db-header{flex-wrap:wrap;gap:10px}.db-selector-host{width:min(420px,100%);flex-shrink:1}.db-meta{justify-content:flex-start;font-size:11px;gap:14px}.db-table-popup{max-width:calc(100vw - 24px)}.db-status{gap:8px}.db-status>span:first-child{width:100%}.db-filter-popup{position:fixed;left:12px;right:auto;top:155px}.db-toolbar .db-button{padding:5px 8px}}
 @media(max-width:420px){.db-toolbar{gap:5px}.db-toolbar .db-button>span{display:none}.db-status .db-button>span{display:none}.db-table-heading,.db-table-option{grid-template-columns:minmax(0,1fr) 48px 75px;gap:5px}.db-selector-text strong{font-size:16px}}
 @media(forced-colors:active){.db-workspace button,.db-grid,.db-preview{border:1px solid ButtonText}.db-cell.db-selected,.db-table-option[aria-selected=true]{background:Highlight;color:HighlightText}.db-table tbody td,.db-table th{border-color:GrayText}}
+
+.db-workspace{height:100vh;padding:0;gap:0}
+.db-layout{display:grid;grid-template-columns:260px minmax(0,1fr);height:100%;min-height:0}
+.db-sidebar{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;padding:14px 10px 10px;border-right:1px solid var(--vscode-panel-border,#8884);background:var(--vscode-sideBar-background,var(--vscode-editor-background))}
+.db-sidebar-heading{font-size:13px;font-weight:600;padding:0 4px}
+.db-sidebar-search{width:100%;flex:none}
+.db-table-heading,.db-table-option{grid-template-columns:minmax(0,1fr) 48px 60px;gap:5px}
+.db-table-heading{padding:5px 4px}
+.db-table-list{flex:1;min-height:0;max-height:none}
+.db-table-option{padding:9px 5px;font-size:12px}
+.db-option-name{gap:6px}
+.db-content{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;padding:16px}
+@media(max-width:800px){.db-layout{grid-template-columns:220px minmax(0,1fr)}.db-content{padding:12px;gap:10px}}
+@media(max-width:520px){.db-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:180px minmax(0,1fr)}.db-sidebar{padding:8px 10px;gap:6px;border-right:0;border-bottom:1px solid var(--vscode-panel-border,#8884)}.db-table-heading{display:none}.db-table-list{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden}.db-table-option{flex:none;width:220px}.db-content{padding:8px;gap:8px}}
