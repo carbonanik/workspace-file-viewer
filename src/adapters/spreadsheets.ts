@@ -12,9 +12,29 @@ export const spreadsheetAdapter:Adapter={
  async parse(data,name,ctx){
   const ext=name.toLowerCase().match(/\.[^.]+$/)?.[0];
   if(ext==='.csv'||ext==='.tsv'){
-    const raw=new TextDecoder('utf-8').decode(data);
-    const parsed=Papa.parse<string[]>(raw,{delimiter:ext==='.tsv'?'\t':'',skipEmptyLines:false,preview:ctx.maxRows+1});
-    return {kind:'table',title:name,format:ext.slice(1).toUpperCase(),tables:[convertRows('Data',parsed.data,ctx.maxRows)],notice:parsed.errors.length?`Parser reported ${parsed.errors.length} issue(s).`:undefined};
+    const raw=new TextDecoder('utf-8').decode(data).replace(/^\uFEFF/,'');
+    const delimiter=ext==='.tsv'?'\t':'';
+    const rows:string[][]=[];
+    let totalRows=0;
+    let errors=0;
+    Papa.parse<string[]>(raw,{
+      delimiter,
+      skipEmptyLines:false,
+      step(result){
+        totalRows++;
+        errors+=result.errors.length;
+        if(rows.length<ctx.maxRows+1)rows.push(result.data);
+      }
+    });
+    const sourceColumns=rows[0]??[];
+    const dataRows=rows.slice(1);
+    const table=convertRows('Data',dataRows,ctx.maxRows);
+    const columnCount=Math.min(100,Math.max(sourceColumns.length,table.columns.length));
+    table.columns=Array.from({length:columnCount},(_,i)=>sourceColumns[i]?.trim()||`Column ${i+1}`);
+    table.rows=table.rows.map(row=>Array.from({length:columnCount},(_,i)=>row[i]??''));
+    table.totalRows=Math.max(0,totalRows-1);
+    table.truncated=table.totalRows>ctx.maxRows||sourceColumns.length>100||table.truncated;
+    return {kind:'table',title:name,format:ext.slice(1).toUpperCase(),tables:[table],notice:errors?`Parser reported ${errors} issue(s).`:undefined};
   }
   if(ext==='.xls'){
     const wb=XLSX.read(data,{type:'array',bookVBA:false,cellFormula:false});
