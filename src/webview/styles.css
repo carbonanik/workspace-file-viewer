@@ -117,3 +117,104 @@ span.ppt-icon{background:currentColor;mask:var(--ppt-icon) center/contain no-rep
 .archive-children[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.archive-twisty::before{transition:none}}
 @media(forced-colors:active){.archive-tree{border-color:CanvasText}.archive-row:hover{background:Highlight;color:HighlightText}.archive-folder:focus-visible{outline-color:Highlight}}
+
+
+/* Excel / Spreadsheet Viewer (.xlsx, .xls, .xlsm) */
+.sheet-workspace{height:100vh;display:flex;flex-direction:column;min-width:0;overflow:hidden;--sheet-bg:var(--vscode-editor-background);--sheet-fg:var(--vscode-foreground);--sheet-grid:var(--vscode-panel-border,#8883);--sheet-header-bg:var(--vscode-editorGroupHeader-tabsBackground,var(--vscode-sideBar-background,var(--vscode-editor-background)));--sheet-header-fg:var(--vscode-descriptionForeground);--sheet-header-active-bg:color-mix(in srgb,var(--vscode-focusBorder,#007acc) 18%,var(--sheet-header-bg));--sheet-selection-bg:color-mix(in srgb,var(--vscode-focusBorder,#007acc) 16%,transparent);--sheet-freeze-line:var(--vscode-focusBorder,#007acc);--sheet-link:var(--vscode-textLink-foreground,#4ea1ff)}
+.sheet-workspace.sheet-paper{--sheet-bg:#ffffff;--sheet-fg:#1f2328;--sheet-grid:#d8dee4;--sheet-header-bg:#f3f5f8;--sheet-header-fg:#57606a;--sheet-header-active-bg:#dde8f6;--sheet-selection-bg:rgba(9,105,218,0.12);--sheet-freeze-line:#0969da;--sheet-link:#0969da}
+.sheet-workspace [hidden]{display:none!important}
+.sheet-workspace button,.sheet-workspace input,.sheet-workspace select{border-radius:4px}
+.sheet-workspace button:focus-visible,.sheet-workspace input:focus-visible,.sheet-workspace select:focus-visible,.sheet-workspace [tabindex]:focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset:-1px}
+.sheet-icon{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+
+.sheet-toolbar{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--vscode-panel-border,#8883);background:var(--vscode-editorGroupHeader-tabsBackground,var(--vscode-editor-background))}
+.sheet-format-badge{font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 7px;border-radius:4px;border:1px solid var(--vscode-panel-border,#8884);background:var(--vscode-badge-background,var(--vscode-button-secondaryBackground));color:var(--vscode-badge-foreground,var(--vscode-foreground));user-select:none}
+.sheet-search-group{display:flex;align-items:center;gap:4px;flex:1;min-width:190px;max-width:360px}
+.sheet-search{flex:1;min-width:110px;height:28px;padding:4px 8px;background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,var(--vscode-panel-border,#8884))}
+.sheet-match-count{min-width:44px;text-align:center;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheet-controls-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.sheet-btn{height:28px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:4px 9px;font-size:12px;white-space:nowrap}
+.sheet-btn.sheet-icon-only{width:28px;padding:0}
+.sheet-btn.selected{background:var(--vscode-list-activeSelectionBackground);color:var(--vscode-list-activeSelectionForeground,var(--vscode-foreground));border-color:var(--vscode-focusBorder)}
+.sheet-zoom{height:28px;padding:3px 6px;font-size:12px;background:var(--vscode-dropdown-background,var(--vscode-input-background));color:var(--vscode-dropdown-foreground,var(--vscode-foreground));border:1px solid var(--vscode-dropdown-border,var(--vscode-panel-border,#8884))}
+.sheet-popover-host{position:relative}
+.sheet-export-popup{position:absolute;top:33px;right:0;z-index:30;width:210px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:5px;background:var(--vscode-editorWidget-background,var(--vscode-editor-background));border:1px solid var(--vscode-widget-border,var(--vscode-panel-border,#8885));box-shadow:0 4px 16px var(--vscode-widget-shadow,#0004)}
+.sheet-export-popup small{line-height:1.4;padding-top:2px}
+
+.sheet-formulabar{flex:none;display:flex;align-items:center;gap:6px;padding:5px 12px;border-bottom:1px solid var(--vscode-panel-border,#8883);background:var(--vscode-editor-background)}
+.sheet-namebox{width:92px;height:26px;padding:3px 7px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:12px;background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,var(--vscode-panel-border,#8884))}
+.sheet-fx-tag{font-style:italic;font-weight:700;font-family:serif;font-size:13px;color:var(--vscode-descriptionForeground);padding:0 4px;user-select:none}
+.sheet-fx-input{flex:1;min-width:100px;height:26px;padding:3px 8px;font-family:var(--vscode-editor-font-family,monospace);font-size:12px;background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,var(--vscode-panel-border,#8884))}
+.sheet-type-badge{font-size:11px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+
+.sheet-notice{flex:none;padding:5px 12px;font-size:11px;border-bottom:1px solid var(--vscode-panel-border,#8882);background:var(--vscode-textBlockQuote-background,transparent)}
+.sheet-notice:empty{display:none}
+.sheet-notice-error{color:var(--vscode-errorForeground)}
+
+.sheet-grid-wrap{flex:1;min-height:0;overflow:auto;position:relative;overscroll-behavior:contain;background:var(--sheet-bg);color:var(--sheet-fg)}
+.sheet-table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:max-content;font-variant-numeric:tabular-nums}
+.sheet-table th,.sheet-table td{box-sizing:border-box;border-right:1px solid var(--sheet-grid);border-bottom:1px solid var(--sheet-grid)}
+.sheet-no-gridlines .sheet-table tbody td{border-right-color:transparent;border-bottom-color:transparent}
+
+.sheet-corner-header{position:sticky;top:0;left:0;z-index:8;height:28px;background:var(--sheet-header-bg);border-top:0;cursor:pointer}
+.sheet-corner-header::after{content:"";position:absolute;right:3px;bottom:3px;width:0;height:0;border-style:solid;border-width:0 0 8px 8px;border-color:transparent transparent var(--sheet-header-fg) transparent;opacity:.55}
+.sheet-col-header{position:sticky;top:0;z-index:6;height:28px;padding:0;background:var(--sheet-header-bg);color:var(--sheet-header-fg);font-weight:600;font-size:12px;user-select:none}
+.sheet-col-label{width:100%;height:100%;padding:0 10px 0 6px;border:0;background:transparent;color:inherit;font-weight:600;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-col-resize{position:absolute;right:0;top:0;width:6px;height:100%;cursor:col-resize;touch-action:none}
+.sheet-col-resize:hover,.sheet-col-resize:focus-visible{background:var(--vscode-focusBorder)}
+.sheet-row-header{position:sticky;left:0;z-index:2;padding:0 6px;background:var(--sheet-header-bg);color:var(--sheet-header-fg);font-weight:500;font-size:11px;text-align:right;user-select:none;cursor:pointer}
+.sheet-header-active{background:var(--sheet-header-active-bg)!important;color:var(--sheet-fg)!important;font-weight:700}
+.sheet-hidden-indicator{opacity:.55;font-style:italic}
+
+.sheet-cell{position:relative;padding:2px 7px;font-size:12.5px;line-height:1.35;white-space:pre;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;cursor:cell;background:var(--sheet-bg);color:var(--sheet-fg)}
+.sheet-cell.sheet-wrap{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.sheet-cell.sheet-align-right{text-align:right}
+.sheet-cell.sheet-align-center{text-align:center}
+.sheet-cell.sheet-cell-error{color:var(--vscode-errorForeground,#f44747);font-weight:600}
+.sheet-link{color:var(--sheet-link);text-decoration:underline;cursor:pointer}
+.sheet-note-marker{position:absolute;top:0;right:0;width:0;height:0;border-style:solid;border-width:0 7px 7px 0;border-color:transparent #e5534b transparent transparent;pointer-events:none}
+.sheet-has-formula::before{content:"";position:absolute;bottom:0;left:0;width:0;height:0;border-style:solid;border-width:5px 0 0 5px;border-color:transparent transparent transparent color-mix(in srgb,var(--vscode-focusBorder,#007acc) 70%,transparent);pointer-events:none}
+
+.sheet-frozen-col{position:sticky;z-index:1}
+.sheet-col-header.sheet-frozen-col{z-index:7}
+.sheet-frozen-row>td.sheet-cell{position:sticky;z-index:3}
+.sheet-frozen-row>td.sheet-frozen-col{z-index:4}
+.sheet-frozen-row>th.sheet-row-header{z-index:5}
+.sheet-freeze-col-edge{border-right:2px solid var(--sheet-freeze-line)!important}
+.sheet-freeze-row-edge>th,.sheet-freeze-row-edge>td{border-bottom:2px solid var(--sheet-freeze-line)!important}
+
+.sheet-cell.sheet-selected{box-shadow:inset 0 0 0 9999px var(--sheet-selection-bg)}
+.sheet-cell.sheet-anchor{outline:2px solid var(--vscode-focusBorder,#007acc);outline-offset:-2px}
+.sheet-cell.sheet-search-match{box-shadow:inset 0 0 0 9999px rgba(255,212,59,0.28)}
+.sheet-cell.sheet-search-active{outline:2px solid #f59f00;outline-offset:-2px;box-shadow:inset 0 0 0 9999px rgba(255,169,36,0.42)}
+.sheet-spacer>td{border:0!important;padding:0!important;background:transparent!important}
+
+.sheet-footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 12px;border-top:1px solid var(--vscode-panel-border,#8883);background:var(--vscode-editorGroupHeader-tabsBackground,var(--vscode-editor-background))}
+.sheet-tabs{display:flex;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;min-width:0;flex:1;padding-bottom:1px}
+.sheet-tab{flex:none;display:inline-flex;align-items:center;gap:6px;height:26px;padding:3px 11px;font-size:12px;border-bottom:3px solid transparent;border-radius:4px 4px 0 0}
+.sheet-tab.selected{background:var(--vscode-editor-background);border-color:var(--vscode-panel-border,#8884);border-bottom-color:var(--vscode-focusBorder,#007acc);font-weight:600}
+.sheet-tab-hidden{font-size:10px;opacity:.75;padding:1px 4px;border-radius:3px;border:1px solid currentColor}
+.sheet-stats{flex:none;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.sheet-inspect{width:min(680px,90vw);max-height:82vh;padding:18px;border-radius:6px;color:var(--vscode-foreground);background:var(--vscode-editorWidget-background,var(--vscode-editor-background));border:1px solid var(--vscode-widget-border,var(--vscode-panel-border,#8885))}
+.sheet-inspect::backdrop{background:#0007}
+.sheet-inspect-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sheet-inspect-meta{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 12px;margin:0 0 12px;font-size:12px}
+.sheet-inspect-meta dt{color:var(--vscode-descriptionForeground)}
+.sheet-inspect-meta dd{margin:0;overflow-wrap:anywhere;font-family:var(--vscode-editor-font-family,monospace)}
+.sheet-inspect-value{margin:0 0 14px;padding:12px;max-height:42vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-family:var(--vscode-editor-font-family,monospace);font-size:12px;border:1px solid var(--vscode-panel-border,#8883);border-radius:4px;background:var(--vscode-input-background)}
+.sheet-inspect-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+@media(max-width:720px){
+  .sheet-toolbar{padding:6px 8px;gap:6px}
+  .sheet-search-group{min-width:140px;max-width:none}
+  .sheet-formulabar{padding:4px 8px}
+  .sheet-namebox{width:70px}
+  .sheet-footer{flex-direction:column;align-items:stretch;gap:4px;padding:5px 8px}
+  .sheet-stats{overflow:hidden;text-overflow:ellipsis}
+}
+@media(forced-colors:active){
+  .sheet-cell.sheet-selected{background:Highlight;color:HighlightText;box-shadow:none}
+  .sheet-cell.sheet-anchor{outline:2px solid Highlight}
+  .sheet-table th,.sheet-table td{border-color:GrayText}
+}

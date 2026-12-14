@@ -2,6 +2,7 @@ import type {Preview,TableData} from '../core/types';
 import {renderFont} from './font';
 import {renderSlides} from './slides';
 import {renderSqlite} from './sqlite';
+import {renderSpreadsheet} from './sheet';
 declare const acquireVsCodeApi:()=>{postMessage(m:unknown):void;getState():unknown;setState(s:unknown):void};
 const vscode=acquireVsCodeApi();
 const root=document.getElementById('app')!;
@@ -82,6 +83,7 @@ function renderArchive(body:HTMLElement,entries:NonNullable<Preview['entries']>)
  renderNodes(roots,tree);body.append(tree);
 }
 function preview(p:Preview){
+ if(p.kind==='spreadsheet'){clear();const ctrl=renderSpreadsheet(root,p,vscode);sheetController=ctrl;disposePreview=()=>{ctrl.dispose();sheetController=undefined;};return;}
  const isDelimited=p.kind==='table'&&(p.format==='CSV'||p.format==='TSV');
  const {body,query}=workspace((p.kind==='table'||p.kind==='database')&&!isDelimited);
  if(isDelimited)body.classList.add('delimited-workspace');
@@ -97,5 +99,6 @@ function preview(p:Preview){
 function humanSize(n:number){return n<1024?`${n} B`:n<1024**2?`${(n/1024).toFixed(1)} KB`:`${(n/1024**2).toFixed(1)} MB`;}
 function showError(error:string){const {body}=workspace();body.append(el('div','error',error));}
 let sqlite:ReturnType<typeof renderSqlite>|undefined;
-window.addEventListener('message',(event:MessageEvent)=>{const m=event.data;if(!m||typeof m.type!=='string')return;if(m.type.startsWith('sqlite')){if(!sqlite){clear();sqlite=renderSqlite(root,vscode);disposePreview=sqlite.dispose;}sqlite.message(m);return;}if(m.type==='preview')preview(m.preview as Preview);else if(m.type==='error')showError(String(m.message));});
+let sheetController:ReturnType<typeof renderSpreadsheet>|undefined;
+window.addEventListener('message',(event:MessageEvent)=>{const m=event.data;if(!m||typeof m.type!=='string')return;if(m.type.startsWith('sqlite')){if(!sqlite){clear();sqlite=renderSqlite(root,vscode);disposePreview=sqlite.dispose;}sqlite.message(m);return;}if(m.type.startsWith('sheet')){sheetController?.message(m);return;}if(m.type==='preview')preview(m.preview as Preview);else if(m.type==='error')showError(String(m.message));});
 vscode.postMessage({type:'ready'});

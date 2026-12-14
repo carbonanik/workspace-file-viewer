@@ -16,6 +16,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
   const isPdf=extensionOf(doc.uri.path)==='.pdf';
   const isDocx=extensionOf(doc.uri.path)==='.docx';
   const isPresentation=['.pptx','.ppsx','.pptm','.ppsm','.potx','.potm'].includes(extensionOf(doc.uri.path));
+  const isSpreadsheet=['.xlsx','.xls','.xlsm'].includes(extensionOf(doc.uri.path));
   panel.iconPath=vscode.Uri.joinPath(this.context.extensionUri,'resources','icon-small.png');
   // VS Code authorizes descendants of resource roots, not the root URI itself.
   panel.webview.options={enableScripts:true,localResourceRoots:[vscode.Uri.joinPath(this.context.extensionUri,'dist'),...(isPdf?[vscode.Uri.joinPath(doc.uri,'..')]:[])]};
@@ -68,6 +69,32 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
      }
     }catch(err){void vscode.window.showErrorMessage(err instanceof Error?err.message:String(err));}
    }
+   if(isSpreadsheet&&!closed){
+    try{
+     if(message?.type==='sheetLink'&&typeof message.url==='string'&&message.url.length<8192&&/^(https?:\/\/|mailto:)/i.test(message.url))await vscode.env.openExternal(vscode.Uri.parse(message.url));
+     if(message?.type==='sheetCopy'&&typeof message.text==='string'&&message.text.length<=8*1024*1024){
+      await vscode.env.clipboard.writeText(message.text);
+      if(!closed)await panel.webview.postMessage({type:'sheetNotice',message:'Copied to clipboard.'});
+     }
+     if(message?.type==='sheetExport'){
+      const format=message.format==='json'?'json':message.format==='csv'?'csv':undefined;
+      if(!format)throw new Error('Unsupported export format.');
+      if(typeof message.content!=='string'||message.content.length>32*1024*1024)throw new Error('Export content is invalid or too large.');
+      const base=basename(doc.uri.path).replace(/\.[^.]+$/,'');
+      const rawSheet=typeof message.sheetName==='string'?message.sheetName.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').trim():'sheet';
+      const filename=`${base}-${rawSheet||'sheet'}.${format}`;
+      const target=await vscode.window.showSaveDialog({defaultUri:vscode.Uri.joinPath(doc.uri,'..',filename),filters:format==='csv'?{CSV:['csv']}:{JSON:['json']},saveLabel:`Export ${format.toUpperCase()}`});
+      if(target){
+       if(String(target)===String(doc.uri))throw new Error('Choose a different file to preserve the source workbook.');
+       await vscode.workspace.fs.writeFile(target,Buffer.from(message.content,'utf8'));
+       if(!closed)await panel.webview.postMessage({type:'sheetNotice',message:`Exported ${basename(target.path)}.`});
+      }
+     }
+    }catch(err){
+     const msg=err instanceof Error?err.message:String(err);
+     if(!closed)await panel.webview.postMessage({type:'sheetNotice',message:msg,error:true});
+    }
+   }
    if(isPdf&&!closed){
     try{
      if(message?.type==='pdfReopenAsText')await vscode.commands.executeCommand('vscode.openWith',doc.uri,'default',panel.viewColumn);
@@ -91,7 +118,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
    }
   });
   panel.onDidDispose(()=>dispose.dispose());
-  if(isPdf||isPresentation||isDocx){
+  if(isPdf||isPresentation||isDocx||isSpreadsheet){
    // RelativePattern supports remote/virtual workspaces and treats file names
    // containing glob characters literally by filtering events by URI.
    const watcher=vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.joinPath(doc.uri,'..'),'*'));
@@ -102,7 +129,9 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
     clearTimeout(timer);timer=setTimeout(()=>{void send();},150);
    };
    const subscriptions=[watcher,watcher.onDidChange(changed),watcher.onDidCreate(changed),watcher.onDidDelete(changed)];
-   const settings=vscode.workspace.onDidChangeConfiguration(event=>{if(event.affectsConfiguration('workspaceViewer.pdf'))void send();});
+   const settings=vscode.workspace.onDidChangeConfiguration(event=>{
+    if((isPdf&&event.affectsConfiguration('workspaceViewer.pdf'))||(isSpreadsheet&&event.affectsConfiguration('workspaceViewer.maxRows')))void send();
+   });
    panel.onDidDispose(()=>{clearTimeout(timer);settings.dispose();subscriptions.forEach(item=>item.dispose());});
   }
   panel.webview.html=html(panel.webview,this.context.extensionUri,isPdf,isDocx);

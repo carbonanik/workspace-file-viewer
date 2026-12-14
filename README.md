@@ -13,7 +13,7 @@ A modular, **read-only** VS Code file previewer for office documents, spreadshee
 | `.pdf` | PDF.js viewer: search, text selection, thumbnails, outline, attachments, layers, forms, zoom and page navigation | Source stays unchanged; save form changes to a copy. Printing/fullscreen depend on the VS Code host |
 | `.ttf` | Editable sample text, size control (12–120 px), character samples, and specimens at seven sizes | Browser-supported TrueType fonts only; no glyph map or font editing |
 | `.csv`, `.tsv` | Read-only, header-aware table with datatype colors | Preview capped |
-| `.xlsx`, `.xls`, `.xlsm` | Sheet grid | Cell values only; no charts/formatting; macros never run |
+| `.xlsx`, `.xls`, `.xlsm` | Interactive sheet viewer: formatted cells, merged cells, formulas, frozen panes, notes, links, search, range stats, and CSV/JSON export | Cached formula values only; charts/embedded drawings omitted; macros never run |
 | `.docx` | Styled pages, images, tables, headers/footers, notes, outline, search, comments and tracked-change display | Uses document page breaks; automatic Word pagination is unavailable |
 | `.pptx`, `.ppsx`, `.pptm`, `.ppsm`, `.potx`, `.potm` | Visual slides, thumbnails, search, zoom/pan, notes and PNG export | Best-effort OOXML rendering; advanced content may be approximated |
 | `.zip` | Archive file listing | No extraction; does not support `.rar` or `.7z` yet |
