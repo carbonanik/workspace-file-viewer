@@ -20,7 +20,7 @@ export interface Preview {
 export interface ParseContext { maxRows:number; maxArchiveEntries:number; }
 export interface Adapter { readonly extensions: readonly string[]; parse(data:Uint8Array, name:string, ctx:ParseContext):Promise<Preview>; }
 export function extensionOf(file:string):string { return (file.match(/\.[^.\\/]+$/)?.[0] || '').toLowerCase(); }
-export function previewLimit(bytes:number, maxMB:number):void {
-  if(bytes>maxMB*1024*1024) throw new Error(`File exceeds ${maxMB} MB preview limit. Change workspaceViewer.maxFileMB to allow larger files.`);
+export function previewLimit(bytes:number, maxMB:number, setting='workspaceViewer.maxFileMB'):void {
+  if(bytes>maxMB*1024*1024) throw new Error(`File exceeds ${maxMB} MB preview limit. Change ${setting} to allow larger files.`);
 }
 export function safeText(s:unknown):string { return String(s??'').slice(0,100000); }

@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import {XMLParser, XMLValidator} from 'fast-xml-parser';
 import {posix} from 'node:path';
 import type {Adapter} from '../core/types';
+import {checkZipDeclaredBudget,readZipEntryBounded} from '../core/zipBudget';
 import type {Presentation, PresentationSlide, SlideNode, SlideFill, SlideText, SlideRun} from '../core/presentation';
 
 interface X {tag:string; a:Record<string,string>; children:X[]; value:string}
@@ -69,17 +70,12 @@ function matchPlaceholder(n:X,part?:Part):X {
 }
 class DeckReader {
  private cache=new Map<string,Promise<Part>>();private imageCache=new Map<string,Promise<string|undefined>>();
- private expanded=0;private nodes=0;private defaultTextStyle:X=nil;
+ private budget={expanded:0};private nodes=0;private defaultTextStyle:X=nil;
  readonly images:Record<string,string>={};
  constructor(private zip:JSZip){}
- private async read(path:string):Promise<Uint8Array> {
+ private read(path:string):Promise<Uint8Array> {
   const file=this.zip.file(path);if(!file)throw new Error(`Missing presentation part: ${path}`);
-  // JSZip exposes central-directory sizes; also check the actual decompressed bytes.
-  const declared=(file as unknown as {_data?:{uncompressedSize?:number}})._data?.uncompressedSize??0;
-  if(declared>32*1024*1024||this.expanded+declared>128*1024*1024)throw new Error('Presentation exceeds the 128 MB expanded preview budget or 32 MB part limit.');
-  const data=await file.async('uint8array');this.expanded+=data.length;
-  if(data.length>32*1024*1024||this.expanded>128*1024*1024)throw new Error('Presentation exceeds the expanded preview budget.');
-  return data;
+  return readZipEntryBounded(file,this.budget,{label:'Presentation'});
  }
  part(path:string):Promise<Part> {
   let cached=this.cache.get(path);if(cached)return cached;
@@ -278,7 +274,7 @@ class DeckReader {
 }
 export const pptxAdapter:Adapter={extensions:['.pptx','.ppsx','.pptm','.ppsm','.potx','.potm'],async parse(data,name){
  let zip:JSZip;try{zip=await JSZip.loadAsync(data);}catch{throw new Error('Unable to open presentation. Use an unencrypted OOXML PowerPoint file (.pptx); legacy .ppt files are unsupported.');}
- if(Object.keys(zip.files).length>10000)throw new Error('Presentation contains too many ZIP entries (limit: 10,000).');
+ checkZipDeclaredBudget(zip,{label:'Presentation'});
  const presentation=await new DeckReader(zip).render();
  return {kind:'slides',title:name,format:name.split('.').pop()!.toUpperCase(),presentation};
 }};

@@ -63,6 +63,7 @@ const ICON_PATHS = {
   copy: 'M6 5h8v9H6z M10 5V2H2v9h4',
   link: 'M6.5 9.5l3-3 M5.5 7L4 8.5a2.1 2.1 0 0 0 3 3L8.5 10 M10.5 9L12 7.5a2.1 2.1 0 0 0-3-3L7.5 6',
   inspect: 'M2.5 3.5h11v9h-11z M5 6.5h6 M5 9.5h4',
+  text: 'M3.5 2.5h6.5l3 3v8h-9.5z M9.5 2.5v3.5h3 M5.5 8.5h5 M5.5 11h3.5',
 };
 
 function icon(name:keyof typeof ICON_PATHS):SVGSVGElement {
@@ -307,7 +308,8 @@ export function renderSpreadsheet(root:HTMLElement, preview:Preview, api:Api):{m
   exportHost.append(exportBtn,exportPopup);
 
   const refreshBtn=button('Refresh',()=>api.postMessage({type:'reload'}),'refresh','Reload workbook from disk');
-  controlsGroup.append(themeBtn,gridBtn,wrapBtn,hiddenBtn,zoomSelect,exportHost,refreshBtn);
+  const openTextBtn=button('Open as Text',()=>api.postMessage({type:'reopenAsText'}),'text','Reopen file with VS Code default editor');
+  controlsGroup.append(themeBtn,gridBtn,wrapBtn,hiddenBtn,zoomSelect,exportHost,refreshBtn,openTextBtn);
   toolbar.append(formatPill,searchWrap,controlsGroup);
 
   // Formula bar

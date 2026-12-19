@@ -1,10 +1,10 @@
 # PDF.js full viewer
 
-Source: https://github.com/mozilla/pdf.js/releases/tag/v5.7.284
+Source: https://github.com/mozilla/pdf.js/releases/tag/v6.5.438
 
-Archive: `pdfjs-5.7.284-legacy-dist.zip`
+Archive: `pdfjs-6.5.438-legacy-dist.zip`
 
-SHA-256: `b1edded128a7e50e7818bfe16564eb4012dd3f13f2847f9f94100c96567afbcc`
+SHA-256: `55138aa33b5f1f6f68809895338b947f395f344eb6381d424b2420d6daa6a844`
 
 `web/viewer.html`, `web/viewer.mjs`, and `web/viewer.css` are locally trimmed
 from Mozilla's release to remove PDF rotation, cursor, scroll/spread layout,
@@ -21,7 +21,7 @@ worker. No runtime CDN or external viewer dependency is used.
 
 The feature comparison and host integration were informed by
 https://github.com/tomoki1207/vscode-pdfviewer (MIT; notice retained in
-`../vscode-pdfviewer-LICENSE`). This project uses Mozilla's matching 5.7.284
+`../vscode-pdfviewer-LICENSE`). This project uses Mozilla's matching 6.5.438
 viewer instead of that extension's PDF.js 3.1.81 and does not reuse its private
 PDF.js document-field or reset-method patches.
 

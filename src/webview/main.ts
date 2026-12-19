@@ -7,6 +7,7 @@ declare const acquireVsCodeApi:()=>{postMessage(m:unknown):void;getState():unkno
 const vscode=acquireVsCodeApi();
 const root=document.getElementById('app')!;
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string):HTMLElementTagNameMap[K]{const v=document.createElement(tag);if(cls)v.className=cls;if(text!==undefined)v.textContent=text;return v;}
+function btn(label:string,action:()=>void,cls='button',title?:string):HTMLButtonElement{const b=el('button',cls,label);b.type='button';if(title)b.title=title;b.onclick=action;return b;}
 function add(parent:HTMLElement,...nodes:HTMLElement[]){parent.append(...nodes);}
 let disposePreview:(()=>void)|undefined;
 function clear(){disposePreview?.();disposePreview=undefined;root.replaceChildren();}
@@ -16,8 +17,17 @@ function workspace(search=false):{body:HTMLElement;query?:HTMLInputElement}{
  if(search){query=el('input','search table-search');query.placeholder='Search preview…';query.type='search';query.setAttribute('aria-label','Search preview');body.append(query);}
  return {body,query};
 }
-function note(parent:HTMLElement,text?:string){if(text)parent.append(el('p','note',text));}
+function note(parent:HTMLElement,text?:string){if(text){const p=el('p','note',text);p.setAttribute('role','status');parent.append(p);}}
 function empty(parent:HTMLElement,message:string){parent.append(el('div','empty',message));}
+function headerBar(parent:HTMLElement,title:string,format:string){
+ const bar=el('header','preview-header');
+ const left=el('div','preview-title-group');
+ add(left,el('span','sheet-format-badge',format),el('strong','',title));
+ const actions=el('div','preview-actions');
+ add(actions,btn('Reload',()=>vscode.postMessage({type:'reload'}),'button','Reload preview'),btn('Open as Text',()=>vscode.postMessage({type:'reopenAsText'}),'button','Reopen file with VS Code default editor'));
+ add(bar,left,actions);
+ parent.append(bar);
+}
 function delimitedColumnType(rows:string[][],column:number):string{
  const values=rows.slice(0,100).map(row=>row[column]??'').filter(value=>value.trim()!=='');
  if(!values.length)return 'text';
@@ -86,19 +96,63 @@ function preview(p:Preview){
  if(p.kind==='spreadsheet'){clear();const ctrl=renderSpreadsheet(root,p,vscode);sheetController=ctrl;disposePreview=()=>{ctrl.dispose();sheetController=undefined;};return;}
  const isDelimited=p.kind==='table'&&(p.format==='CSV'||p.format==='TSV');
  const {body,query}=workspace((p.kind==='table'||p.kind==='database')&&!isDelimited);
- if(isDelimited)body.classList.add('delimited-workspace');
- if(!isDelimited)note(body,p.notice);
+ if(isDelimited){
+  body.classList.add('delimited-workspace');
+  const table=p.tables?.[0];
+  const bar=el('header','delimited-bar');
+  const summaryParts:string[]=[];
+  if(table){
+   summaryParts.push(`${(table.totalRows??table.rows.length).toLocaleString()} rows · ${table.columns.length} columns`);
+   if(table.truncated)summaryParts.push(`Showing first ${table.rows.length.toLocaleString()} rows / ${table.columns.length} columns (adjust workspaceViewer.maxRows to show more)`);
+  }
+  if(p.notice)summaryParts.push(p.notice);
+  const actions=el('div','delimited-bar-actions');
+  add(actions,btn('Reload',()=>vscode.postMessage({type:'reload'}),'button','Reload file'),btn('Open as Text',()=>vscode.postMessage({type:'reopenAsText'}),'button','Reopen file as text'));
+  add(bar,el('span','sheet-format-badge',p.format),el('span','muted',summaryParts.join(' · ')),actions);
+  body.append(bar);
+ }
+ if(p.kind==='slides'){disposePreview=renderSlides(body,p.presentation,p.resource??p.title,vscode);return;}
+ if(!isDelimited){
+  headerBar(body,p.title,p.format);
+  note(body,p.notice);
+ }
  if(p.kind==='font'){disposePreview=renderFont(body,p.font);return;}
  if(p.kind==='table'||p.kind==='database'){tabbed(body,p.tables??[],query,isDelimited);return;}
  if(p.kind==='document'){body.append(el('article','document',p.text||'[Empty document]'));return;}
- if(p.kind==='slides'){disposePreview=renderSlides(body,p.presentation,p.resource??p.title,vscode);return;}
  if(p.kind==='archive'){renderArchive(body,p.entries??[]);return;}
  if(p.kind==='email'){const meta=el('dl','metadata');(p.fields??[]).forEach(f=>{add(meta,el('dt','',f.label),el('dd','',f.value));});add(body,meta,el('pre','message',p.text??''));return;}
  if(p.kind==='calendar'){const events=p.events??[];events.forEach(event=>{const card=el('article','event');add(card,el('strong','',event.summary||'Untitled event'),el('p','',`${event.start}  →  ${event.end}`),el('p','muted',event.location));body.append(card);});if(!events.length)empty(body,'No events found.');return;}
 }
 function humanSize(n:number){return n<1024?`${n} B`:n<1024**2?`${(n/1024).toFixed(1)} KB`:`${(n/1024**2).toFixed(1)} MB`;}
-function showError(error:string){const {body}=workspace();body.append(el('div','error',error));}
+function showLoading(stage:string,cancellable:boolean){
+ const {body}=workspace();
+ const card=el('section','loading-card');
+ const status=el('p','',stage||'Preparing preview…');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const actions=el('div','status-actions');
+ if(cancellable)actions.append(btn('Cancel',()=>vscode.postMessage({type:'cancelLoad'}),'button','Cancel preview loading'));
+ actions.append(btn('Open as Text',()=>vscode.postMessage({type:'reopenAsText'}),'button','Reopen file with VS Code default editor'));
+ add(card,status,actions);
+ body.append(card);
+}
+function showCancelled(message:string){
+ const {body}=workspace();
+ const card=el('section','loading-card');
+ const status=el('p','',message);status.setAttribute('role','status');
+ const actions=el('div','status-actions');
+ add(actions,btn('Retry',()=>vscode.postMessage({type:'reload'}),'button','Retry loading preview'),btn('Open as Text',()=>vscode.postMessage({type:'reopenAsText'}),'button','Reopen file with VS Code default editor'));
+ add(card,status,actions);
+ body.append(card);
+}
+function showError(error:string){
+ const {body}=workspace();
+ const box=el('div','error');box.setAttribute('role','alert');
+ box.append(el('div','',error));
+ const actions=el('div','status-actions');
+ add(actions,btn('Retry',()=>vscode.postMessage({type:'reload'}),'button','Retry loading preview'),btn('Open as Text',()=>vscode.postMessage({type:'reopenAsText'}),'button','Reopen file with VS Code default editor'));
+ box.append(actions);
+ body.append(box);
+}
 let sqlite:ReturnType<typeof renderSqlite>|undefined;
 let sheetController:ReturnType<typeof renderSpreadsheet>|undefined;
-window.addEventListener('message',(event:MessageEvent)=>{const m=event.data;if(!m||typeof m.type!=='string')return;if(m.type.startsWith('sqlite')){if(!sqlite){clear();sqlite=renderSqlite(root,vscode);disposePreview=sqlite.dispose;}sqlite.message(m);return;}if(m.type.startsWith('sheet')){sheetController?.message(m);return;}if(m.type==='preview')preview(m.preview as Preview);else if(m.type==='error')showError(String(m.message));});
+window.addEventListener('message',(event:MessageEvent)=>{const m=event.data;if(!m||typeof m.type!=='string')return;if(m.type.startsWith('sqlite')){if(!sqlite){clear();sqlite=renderSqlite(root,vscode);disposePreview=sqlite.dispose;}sqlite.message(m);return;}if(m.type.startsWith('sheet')){sheetController?.message(m);return;}if(m.type==='loading')showLoading(String(m.stage??'Preparing preview…'),Boolean(m.cancellable));else if(m.type==='cancelled')showCancelled(String(m.message??'Preview loading cancelled.'));else if(m.type==='preview')preview(m.preview as Preview);else if(m.type==='error')showError(String(m.message));});
 vscode.postMessage({type:'ready'});

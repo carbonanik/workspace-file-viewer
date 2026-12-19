@@ -2,178 +2,70 @@
   <img src="resources/logo.png" alt="Workspace File Viewer logo" width="420">
 </p>
 
-# Workspace File Viewer — VS Code extension MVP
+# Workspace File Viewer — PDF, Excel, Word, PowerPoint & SQLite
 
-A modular, **read-only** VS Code file previewer for office documents, spreadsheets, presentations, PDFs, TrueType fonts, ZIP archives, email, calendars, and SQLite databases.
+Preview PDFs, spreadsheets, Word documents, PowerPoint presentations, SQLite databases, archives, fonts and more directly inside VS Code. **Local processing, no uploads, no telemetry.**
 
-## Supported formats (implemented)
+## Highlights
 
-| File types | Preview | Limitations |
+- **21 file extensions in one extension** — switch effortlessly between documents, spreadsheets, slides, databases, archives, emails, calendars, and fonts without leaving VS Code.
+- **Privacy-first & offline** — files are read locally through VS Code's filesystem API. No remote servers, no CDN dependencies, and no telemetry.
+- **Read-only by design** — source files are never modified; PDF/DOCX copies, slide PNGs, and table exports always write through a native save dialog.
+- **Easy text fallback** — every viewer includes an **Open as Text** button, and `.csv`/`.tsv` files stay editable by default with opt-in table previews.
+
+## Supported Formats
+
+| File types | Preview capabilities | Notes & limitations |
 |---|---|---|
-| `.pdf` | PDF.js viewer: search, text selection, thumbnails, outline, attachments, layers, forms, zoom and page navigation | Source stays unchanged; save form changes to a copy. Printing/fullscreen depend on the VS Code host |
-| `.ttf` | Editable sample text, size control (12–120 px), character samples, and specimens at seven sizes | Browser-supported TrueType fonts only; no glyph map or font editing |
-| `.csv`, `.tsv` | Read-only, header-aware table with datatype colors | Preview capped |
-| `.xlsx`, `.xls`, `.xlsm` | Interactive sheet viewer: formatted cells, merged cells, formulas, frozen panes, notes, links, search, range stats, and CSV/JSON export | Cached formula values only; charts/embedded drawings omitted; macros never run |
-| `.docx` | Styled pages, images, tables, headers/footers, notes, outline, search, comments and tracked-change display | Uses document page breaks; automatic Word pagination is unavailable |
-| `.pptx`, `.ppsx`, `.pptm`, `.ppsm`, `.potx`, `.potm` | Visual slides, thumbnails, search, zoom/pan, notes and PNG export | Best-effort OOXML rendering; advanced content may be approximated |
-| `.zip` | Archive file listing | No extraction; does not support `.rar` or `.7z` yet |
-| `.eml` | Headers and plain text body | Embedded HTML and attachments are not opened |
-| `.ics` | Calendar event list | No recurring-event expansion / timezone conversion |
-| `.sqlite`, `.sqlite3`, `.db` | Database table/rows | Only valid SQLite files; capped number of tables/rows |
+| `.pdf` | Full PDF.js viewer: text selection, search, thumbnails, outline, attachments, layers, forms, zoom, page navigation, and Save Copy | Source stays unchanged; PDF scripting and remote model downloads are disabled |
+| `.xlsx`, `.xls`, `.xlsm` | Multi-sheet viewer: styles, merged cells, formulas, frozen panes, notes, hyperlinks, search, range stats, and CSV/JSON export | Read-only cached formula values; charts/drawings omitted; VBA macros never execute |
+| `.csv`, `.tsv` *(opt-in)* | Header-aware table with datatype color coding and truncation indicators | Opens as text by default; right-click → **Workspace Viewer: Open Preview** or **Reopen Editor With…** |
+| `.docx` | Sandboxed paginated renderer: styling, images, tables, headers/footers, footnotes, outline, comments, search, tracked-change toggle, Save Copy | Uses explicit/saved document page breaks (not automatic Word reflow) |
+| `.pptx`, `.ppsx`, `.pptm`, `.ppsm`, `.potx`, `.potm` | Visual SVG slides, thumbnail sidebar, fullscreen **Present** mode, zoom/pan, search, speaker notes, extracted text, and PNG export | Best-effort OOXML rendering; SmartArt/SVG/EMF/WMF/animations are approximated or flagged |
+| `.sqlite`, `.sqlite3`, `.db`, `.db3` | Paginated table browser in an isolated worker: table search, full-table search/filtering, sorting, cell inspector, CSV/JSON export, live change detection | Reads from a private read-only temporary disk snapshot (with WAL replay); source files are never altered |
+| `.zip` | Collapsible directory tree with entry counts and human-readable file sizes | Listing only; archive contents are never extracted or executed |
+| `.ttf` | Interactive specimen preview (12–72 px), editable sample text, and size slider (12–120 px) | Browser-supported TrueType fonts only |
+| `.eml` | Headers (`From`, `To`, `Subject`, `Date`, attachments count) and plain-text body | Embedded HTML, remote images, and attachments are disabled for privacy |
+| `.ics` | Parsed calendar event summary, start/end timestamps, and location | Shows raw iCalendar timestamps without recurrence expansion or timezone conversion |
 
-**Not implemented:** `.doc`, `.ppt`, `.rar`, `.7z`, `.msg`, `.xlsb` and proprietary formats. Do not claim those are supported until parsers have been added.
+> **Not supported:** Legacy binary `.doc` / `.ppt`, `.xlsb`, `.rar`, `.7z`, `.msg`, and password-protected Office files.
 
-## Get started
+## Usage
 
-Requires **Node.js 22.13+**, **npm**, and **VS Code 1.96+**.
+1. Click any supported binary/document file in the Explorer (`.pdf`, `.xlsx`, `.docx`, `.pptx`, `.sqlite`, `.zip`, `.ttf`, etc.) to open its preview directly.
+2. For `.csv` or `.tsv` files (which open in VS Code's text editor by default), right-click the file and select **Workspace Viewer: Open Preview**, or use **Reopen Editor With… → Workspace File Viewer (Table Preview)**.
+3. Use **Open as Text** inside any viewer toolbar to switch back to VS Code's default editor at any time.
 
-```bash
-npm install
-npm run check
-npm test
-npm run build
-```
-
-Open this folder in VS Code, select **Run and Debug → Run Workspace Viewer Extension** (F5), then in the new Extension Development Host window, open a supported file to preview it. You can also right-click a supported file → **Workspace Viewer: Open Preview**, or choose **Reopen Editor With… → Workspace File Viewer**. Only the formats listed above are supported.
-
-Build a VSIX for local installation:
-
-```bash
-./build.sh
-./install.sh
-```
-
-`build.sh` installs dependencies with `npm ci` when `node_modules` is missing, checks TypeScript, and packages the extension. `install.sh` builds a fresh VSIX and installs it using the `code` command. Both scripts work from any directory. Extra install arguments are forwarded to VS Code, for example `./install.sh --profile "Development"`.
-
-Set a real, unique `publisher` in `package.json` before publishing to the Marketplace.
-
-The extension icon is a 256 × 256 PNG with a centered mark and a 24 px transparent margin on each side. Editor tabs and commands use a separate 32 × 32 PNG sized for small controls. These are exports of the supplied artwork.
-
-VS Code's extension details page requires HTTPS images; it cannot display the relative logo path used by this source README. To include the full logo in the installed extension's details, host `resources/logo.png` at a public HTTPS URL and package with:
-
-```bash
-WORKSPACE_VIEWER_LOGO_URL=https://your-host.example/logo.png npm run package:vsix
-```
-
-Packaging generates a separate README for the VSIX. Until a logo URL is configured, that README omits the banner to prevent a broken image. The source README keeps its local logo.
-
-## Source layout
-
-```text
-src/
-  extension.ts          VS Code API, custom editor lifecycle and messages
-  core/
-    types.ts            Shared contracts and resource limits
-    registry.ts         Extensible format adapter registry
-    html.ts             Nonced CSP-protected webview shell
-  adapters/
-    pdf.ts              PDF routing (viewer renders with PDF.js)
-    fonts.ts            TrueType validation and local font data
-    spreadsheets.ts     CSV/TSV, XLSX/XLS/XLSM
-    documents.ts        DOCX package transport; PowerPoint adapter re-export
-    presentations.ts    OOXML PowerPoint scene parsing
-    other.ts            ZIP, EML, ICS
-    database.ts         SQLite read-only in-memory tables
-    index.ts            Register available formats
-  webview/
-    main.ts             Shared UI, search, grid and navigation
-    font.ts             TrueType sample text and size previews
-    slides.ts           SVG slides, thumbnails, notes and PNG export
-    pdf.ts              Dedicated PDF.js viewer and loading timings
-    styles.css          VS Code theme-compatible styles
-```
-
-## PDF viewer
-
-The PDF preview embeds Mozilla's PDF.js 5.7.284 viewer, following the
-approach used by [vscode-pdfviewer](https://github.com/tomoki1207/vscode-pdfviewer).
-It includes:
-
-- Selectable/copyable text and document search, with highlight all, case, whole-word and diacritic options.
-- Page entry, first/last/previous/next page, zoom controls, and fit page/width. Scrolling stays vertical with one page per row.
-- Thumbnails and document outline/bookmarks in the sidebar.
-- Password-protected PDFs, clickable links, document properties and multilingual viewer labels.
-- Form filling and Save Copy through VS Code's native save dialog. The original PDF cannot be overwritten by the viewer; annotation editing controls are omitted.
-- PDF.js printing and presentation mode where the VS Code webview permits them.
-- Automatic reload when the file changes, plus page, zoom and sidebar restoration. Hidden tabs retain the running viewer.
-- Open File, Reload PDF and Reopen as Text in the viewer's secondary menu.
-
-Configure the initial view in VS Code settings:
+To make table preview the default for CSV/TSV in your settings:
 
 ```json
-{
-  "workspaceViewer.pdf.default.scale": "auto",
-  "workspaceViewer.pdf.default.sidebar": false
+"workbench.editorAssociations": {
+  "*.csv": "workspaceViewer.delimitedPreview",
+  "*.tsv": "workspaceViewer.delimitedPreview"
 }
 ```
 
-Scale accepts `auto`, `page-actual`, `page-fit`, `page-width`, or a positive
-scale such as `1.25` for 125%. Saved view state takes precedence when reloading
-a document. PDF scripts and automatic AI model downloads are disabled.
-Passwords stay in the viewer and are requested again after reloading an
-encrypted document.
+## Extension Settings
 
-The PDF integration and dependency provenance are documented in
-`vendor/pdfjs/README.md`, with the upstream licenses retained in `vendor/` and
-the installed VSIX.
+| Setting | Default | Description |
+|---|---|---|
+| `workspaceViewer.maxFileMB` | `25` | Maximum file size (MB) to load for non-SQLite previews (`1`–`200`). |
+| `workspaceViewer.sqlite.maxFileMB` | `100` | Maximum SQLite database + WAL size (MB) to copy into a read-only snapshot (`1`–`1024`). |
+| `workspaceViewer.maxRows` | `1500` | Maximum spreadsheet/CSV rows to preview per table (`100`–`10000`). SQLite uses database-level pagination. |
+| `workspaceViewer.maxArchiveEntries` | `2000` | Maximum ZIP entries to list (`50`–`10000`). |
+| `workspaceViewer.pdf.default.scale` | `"auto"` | Default PDF zoom (`auto`, `page-actual`, `page-fit`, `page-width`, or numeric scale like `1.25`). |
+| `workspaceViewer.pdf.default.sidebar` | `false` | Show the PDF thumbnails sidebar when opening a PDF. |
+| `workspaceViewer.pptx.autoReload` | `true` | Automatically reload PowerPoint previews when the source file changes on disk. |
 
-## PowerPoint viewer
+## Security & Privacy Notes
 
-PowerPoint files now open as visual slides with backgrounds, formatted text,
-common shapes, connectors, transformed groups, embedded raster pictures, tables
-and basic cached charts. Use the thumbnail sidebar or arrow keys to navigate;
-Home/End jumps to the first/last slide. Search filters slides by their text and
-speaker notes. Notes and Text buttons expose the extracted content.
+- **Local execution**: All parsing and rendering happen inside VS Code with restrictive Content Security Policies (nonce-protected scripts, disabled PDF scripting, sandboxed DOCX iframe, and no external network requests).
+- **Isolated workers**: SQLite queries, spreadsheets, and PowerPoint parsing run in isolated worker threads with cancellable loading states and decompressed size limits.
+- **SQLite snapshots**: Opening a `.sqlite` / `.db` file copies the database and replays committed `-wal` frames into a private temporary snapshot directory (`os.tmpdir()`), leaving the original database and sidecars untouched.
 
-Click **Present** to show the current slide fullscreen. Use the on-screen arrows
-or Left/Right arrow keys to navigate, and **Esc** or **Exit** to return. Slides
-fit the screen while presenting; your normal zoom is restored on exit. If the
-editor blocks native fullscreen, presentation mode fills the preview area.
+## Documentation & Contributing
 
-Use Ctrl/Cmd+wheel or +/− to zoom, Ctrl/Cmd+0 or **Fit** to fit the slide, and
-Shift+drag or middle-button drag to pan. **Save PNG** opens a native save dialog;
-**Copy PNG** depends on the editor's clipboard permissions. Slide selection,
-zoom and panel choices survive reload. Changes on disk refresh automatically;
-disable with `"workspaceViewer.pptx.autoReload": false`.
-
-Rendering is best-effort: embedded fonts, SmartArt, advanced/custom shapes,
-SVG/EMF/WMF pictures, multimedia, animations and complex charts are unsupported
-or approximated. Per-slide notices identify detected limitations. Macro-enabled
-files are view-only, and encrypted/legacy `.ppt` files are unsupported.
-
-See [the reference feature inventory, rendering analysis, implementation details
-and limitations](docs/pptx-viewer-analysis.md).
-
-## Add a new format
-
-1. Create a module exporting an `Adapter` with `extensions` and `parse`.
-2. Register it in `src/adapters/index.ts`.
-3. Add its extension patterns under `contributes.customEditors[0].selector` in `package.json`.
-4. Reuse existing preview kinds or add a new renderer in `src/webview/main.ts`.
-5. Add tests with representative files (normal, malformed, empty, oversized).
-
-## Security and quality caveats
-
-- Files are read locally through `vscode.workspace.fs` (also supports remote/virtual providers that implement this API). No telemetry or uploads.
-- Webview uses restrictive Content Security Policy and inserts untrusted text as **text nodes**; the PowerPoint viewer creates typed SVG elements with DOM APIs. Remote content in email is not rendered.
-- Extension parses documents in the extension host. A crafted file or CPU-expensive parser can still hang the host; migrate high-risk parsers to cancellable isolated worker processes before wide distribution.
-- Size cap defaults to 25 MB, rows to 1,500, ZIP entries to 2,000. Large data is deliberately truncated for preview.
-- SQLite is opened in memory so writes do not modify the original file.
-- PDFs load directly from a VS Code webview resource URL after the file size check; resource access is restricted to the PDF’s containing directory and bundled viewer assets. Other format parsers initialize only when used. PDF.js workers, character maps, fonts, and image decoders ship locally.
-- PDF loading timings (`workerReadyMs`, `firstPageMs`, and `navigationToFirstPageMs`) appear in the webview developer console under `[Workspace Viewer PDF]`. Use **Developer: Open Webview Developer Tools** to inspect them. Worker and first-page timings start when opening the PDF; navigation timing starts at webview navigation. Extension activation is excluded. Matching PDF.js compatibility builds are used for the VS Code Chromium runtime. The worker is fetched into a JavaScript blob and must complete its ready handshake before PDF.js opens a document; `workerMode` should be `web-worker`. Format parsers ship in separate bundles to keep activation lightweight.
-- Legacy XLS parsing is provided by `xlsx` 0.18.5. That package version has known advisories; **replace it with a maintained/audited parser before public release**. Do not open untrusted legacy `.xls` files with this prototype.
-- `npm install`, `npm run check`, `npm test`, and manual F5 testing are required before distribution. No guarantee of pixel fidelity.
-
-## Roadmap
-
-Add advanced PowerPoint fidelity, automatic DOCX pagination, XLS spreadsheet formatting, additional archive decoders, media previews, virtualized rows, a reusable worker architecture, automated fixture tests, and VS Code Web extension support.
-
-### DOCX viewer
-
-DOCX files open in a read-only paginated viewer powered by `docx-preview` 0.4.1 and plain TypeScript. It includes page navigation, fit width/fit page and percentage zoom, search across formatted text, a heading outline, a comments panel, document properties, tracked-change display, save copy, and automatic reload when the file changes. Ctrl/Cmd+F opens search; Page Up/Down changes pages, and Home/End jumps to the first/last page when the document has focus.
-
-Document CSS is isolated in a sandboxed frame. HTML altChunks, external media and unsafe links are disabled. The original document is never modified; compatibility fixes run on an in-memory copy. These fixes preserve paragraph style inheritance, map legacy symbol bullets to Unicode, fill PAGE/NUMPAGES fields with rendered page counts, and restore image descriptions. The package bundles no React runtime or font collection.
-
-Pagination follows explicit page breaks, saved Word page-break markers and supported section settings. It does not reproduce Word’s automatic overflow pagination. Available system fonts and embedded document fonts affect wrapping. Complex fields, drawings, revision types and unsupported OOXML can differ from Word; the Show changes control uses docx-preview’s experimental insertion/deletion rendering. Comments are readable without editing or reply controls.
-
-The DOCX browser regression check uses the sample `test-file/Viewer Styling and Images.docx`. After `npm run build`, run `node test/docx-browser.cjs` with Playwright and Chromium installed separately for development. If using existing installations, set `PLAYWRIGHT_MODULE` to the Playwright module path and `CHROMIUM_EXECUTABLE` to the browser executable. The check covers the five pages, image descriptions, typography, bullets, page fields, search across formatting runs, navigation, links, reload, comments, tracked changes, and malformed documents. These development tools are not shipped in the extension.
+- PowerPoint rendering architecture & fidelity notes: [PowerPoint Viewer Analysis](docs/pptx-viewer-analysis.md)
+- Building from source, tests, and contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Release history: [CHANGELOG.md](CHANGELOG.md)
+- License: [MIT](LICENSE)

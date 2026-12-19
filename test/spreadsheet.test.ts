@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {posix} from 'node:path';
 import {runInNewContext} from 'node:vm';
 import {build} from 'esbuild';
-import ExcelJS from 'exceljs';
+import JSZip from 'jszip';
 import {spreadsheetAdapter} from '../src/adapters/spreadsheets';
 import {
   cellAddress,
@@ -117,45 +117,32 @@ test('parses real XLSX, XLS and XLSM sample fixtures with exact coordinates, fil
   assert.deepEqual(xlsmPreview.workbook?.sheets.map(s=>s.name),['SheetA','SheetB','SheetC']);
 });
 
+async function makeReportWorkbookBytes():Promise<Uint8Array>{
+  const zip=new JSZip();
+  zip.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/xl/comments1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/></Types>`);
+  zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/><sheet name="Internal" sheetId="2" state="hidden" r:id="rId2"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>`);
+  zip.file('xl/sharedStrings.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="7" uniqueCount="7"><si><t>Quarterly Report</t></si><si><t>Item</t></si><si><t>Amount</t></si><si><t>Extra</t></si><si><t>Docs</t></si><si><t>Unsafe</t></si><si><r><rPr><b/></rPr><t xml:space="preserve">Bold </t></r><r><t>Plain</t></r></si></sst>`);
+  zip.file('xl/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="$#,##0.00"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor theme="4" tint="0.4"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/></border><border><left/><right style="medium"><color rgb="FF1F4E78"/></right><top/><bottom/></border></borders><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="middle"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`);
+  zip.file('xl/comments1.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Author</author></authors><commentList><comment ref="B3" authorId="0"><text><t>Verified Q1 figure</t></text></comment></commentList></comments>`);
+  zip.file('xl/worksheets/_rels/sheet1.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/docs" TargetMode="External"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="javascript:alert(1)" TargetMode="External"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments1.xml"/></Relationships>`);
+  zip.file('xl/worksheets/sheet1.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><tabColor rgb="FF1F4E78"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="1" ySplit="2" topLeftCell="B3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="22" customWidth="1"/><col min="3" max="3" width="12" hidden="1"/></cols><sheetData><row r="1" ht="30" customHeight="1"><c r="A1" t="s" s="1"><v>0</v></c><c r="C1" s="2"/></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2" t="s"><v>2</v></c><c r="C2" t="s"><v>3</v></c></row><row r="3"><c r="A3" t="s"><v>4</v></c><c r="B3" s="3"><v>12345.67</v></c></row><row r="4"><c r="A4" t="s"><v>5</v></c><c r="B4" s="3"><f>B3*1.1</f><v>13580.237</v></c></row><row r="5"><c r="A5" t="d" s="4"><v>2026-03-15T00:00:00.000Z</v></c><c r="B5" t="e"><v>#DIV/0!</v></c></row><row r="6" hidden="1"><c r="A6" t="s"><v>6</v></c><c r="B6" t="b"><v>1</v></c><c r="C6" t="inlineStr"><is><t>Inline</t></is></c></row></sheetData><mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells><hyperlinks><hyperlink ref="A3" r:id="rId1"/><hyperlink ref="A4" r:id="rId2"/></hyperlinks></worksheet>`);
+  zip.file('xl/worksheets/sheet2.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>secret</t></is></c></row></sheetData></worksheet>`);
+  return zip.generateAsync({type:'uint8array'});
+}
+
+async function makeSimpleWorkbookBytes(value:string):Promise<Uint8Array>{
+  const zip=new JSZip();
+  zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`);
+  zip.file('xl/worksheets/sheet1.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${value}</t></is></c></row></sheetData></worksheet>`);
+  return zip.generateAsync({type:'uint8array'});
+}
+
 test('extracts merges, theme tint colors, number formats, formulas, links, notes, frozen panes and hidden state',async()=>{
-  const wb=new ExcelJS.Workbook();
-  const ws=wb.addWorksheet('Summary',{
-    views:[{state:'frozen',xSplit:1,ySplit:2,showGridLines:false}],
-    properties:{tabColor:{argb:'FF1F4E78'}},
-  });
-  ws.getColumn(1).width=22;
-  ws.getColumn(3).hidden=true;
-  ws.getRow(1).height=30;
-  ws.mergeCells('A1:C1');
-
-  const title=ws.getCell('A1');
-  title.value='Quarterly Report';
-  title.font={bold:true,size:15,color:{argb:'FFFFFFFF'}};
-  title.fill={type:'pattern',pattern:'solid',fgColor:{theme:4,tint:0.4} as unknown as Partial<ExcelJS.Color>};
-  title.alignment={horizontal:'center',vertical:'middle'};
-  ws.getCell('C1').border={right:{style:'medium',color:{argb:'FF1F4E78'}}};
-
-  ws.getCell('A2').value='Item';
-  ws.getCell('B2').value='Amount';
-  ws.getCell('C2').value='Extra';
-  ws.getCell('A3').value={text:'Docs',hyperlink:'https://example.com/docs'};
-  ws.getCell('B3').value=12345.67;
-  ws.getCell('B3').numFmt='$#,##0.00';
-  ws.getCell('B3').note='Verified Q1 figure';
-  ws.getCell('A4').value={text:'Unsafe',hyperlink:'javascript:alert(1)'};
-  ws.getCell('B4').value={formula:'B3*1.1',result:13580.237};
-  ws.getCell('B4').numFmt='$#,##0.00';
-  ws.getCell('A5').value=new Date(Date.UTC(2026,2,15));
-  ws.getCell('A5').numFmt='yyyy-mm-dd';
-  ws.getCell('B5').value={error:'#DIV/0!'};
-  ws.getCell('A6').value={richText:[{text:'Bold ',font:{bold:true}},{text:'Plain'}]};
-  ws.getCell('B6').value=true;
-  ws.getRow(6).hidden=true;
-
-  const hiddenSheet=wb.addWorksheet('Internal',{state:'hidden'});
-  hiddenSheet.getCell('A1').value='secret';
-
-  const bytes=new Uint8Array(await wb.xlsx.writeBuffer());
+  const bytes=await makeReportWorkbookBytes();
   const preview=await spreadsheetAdapter.parse(bytes,'report.xlsx',fullContext);
   assert.equal(preview.kind,'spreadsheet');
   assert.equal(preview.workbook?.sheets.length,2);
@@ -210,6 +197,9 @@ test('extracts merges, theme tint colors, number formats, formulas, links, notes
   assert.equal(b6.t,'boolean');
   assert.equal(b6.v,'TRUE');
 
+  const c6=summary.cells.find(c=>c.r===5&&c.c===2)!;
+  assert.equal(c6.v,'Inline');
+
   assert.equal(preview.workbook!.sheets[1].state,'hidden');
 
   // Verify maxRows truncation flag.
@@ -227,9 +217,7 @@ test('rejects empty, corrupted, and encrypted-looking spreadsheet files clearly'
 
 test('extension host handles spreadsheet links, clipboard, safe CSV/JSON export, and disk reload',async()=>{
   const result=await build({entryPoints:['src/extension.ts'],bundle:true,platform:'node',format:'cjs',write:false,external:['vscode']});
-  const wb=new ExcelJS.Workbook();
-  wb.addWorksheet('Data').getCell('A1').value='hello';
-  let fileBytes:Uint8Array=new Uint8Array(await wb.xlsx.writeBuffer());
+  let fileBytes:Uint8Array=await makeSimpleWorkbookBytes('hello');
 
   let provider:any;
   let receive:(message:unknown)=>Promise<void>=async()=>{};
@@ -326,9 +314,7 @@ test('extension host handles spreadsheet links, clipboard, safe CSV/JSON export,
   assert.equal(Buffer.from(writes[0][1]).toString('utf8'),'hello');
 
   // File change triggers debounced reload
-  const wb2=new ExcelJS.Workbook();
-  wb2.addWorksheet('Data').getCell('A1').value='updated';
-  fileBytes=new Uint8Array(await wb2.xlsx.writeBuffer());
+  fileBytes=await makeSimpleWorkbookBytes('updated');
   const beforeCount=sent.length;
   changeCb?.(sourceUri);
   await new Promise(r=>setTimeout(r,260));

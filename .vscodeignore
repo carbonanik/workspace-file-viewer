@@ -3,8 +3,12 @@ test/**
 .vscode/**
 .github/**
 *.md
+!CHANGELOG.md
 scripts/**
 vendor/pdfjs/web/**
+dist/*.map
+resources/logo.png
+resources/publisher-logo.png
 *.sh
 *.vsix
 node_modules/**

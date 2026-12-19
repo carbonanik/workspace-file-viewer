@@ -4,44 +4,93 @@ import {createRegistry} from './adapters';
 import {extensionOf,previewLimit} from './core/types';
 import {html} from './core/html';
 import {pdfDefaults} from './core/pdfSettings';
+import {CancelToken,ParseCancelledError,parseInWorker} from './core/parseWorker';
 import {SQLITE_EXTENSIONS} from './core/sqlite';
 import {resolveSqlite} from './sqlite/provider';
 const VIEW='workspaceViewer.preview';
+const DELIMITED_VIEW='workspaceViewer.delimitedPreview';
+const DELIMITED_EXTENSIONS=new Set(['.csv','.tsv']);
 class Document implements vscode.CustomDocument {constructor(public readonly uri:vscode.Uri){}dispose(){} }
 class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
  private readonly registry=createRegistry();
  constructor(private readonly context:vscode.ExtensionContext){}
  openCustomDocument(uri:vscode.Uri):Document{return new Document(uri);}
  async resolveCustomEditor(doc:Document,panel:vscode.WebviewPanel):Promise<void>{
-  const isPdf=extensionOf(doc.uri.path)==='.pdf';
-  const isDocx=extensionOf(doc.uri.path)==='.docx';
-  const isPresentation=['.pptx','.ppsx','.pptm','.ppsm','.potx','.potm'].includes(extensionOf(doc.uri.path));
-  const isSpreadsheet=['.xlsx','.xls','.xlsm'].includes(extensionOf(doc.uri.path));
+  const ext=extensionOf(doc.uri.path);
+  const isPdf=ext==='.pdf';
+  const isDocx=ext==='.docx';
+  const isPresentation=['.pptx','.ppsx','.pptm','.ppsm','.potx','.potm'].includes(ext);
+  const isSpreadsheet=['.xlsx','.xls','.xlsm'].includes(ext);
+  const isDelimited=DELIMITED_EXTENSIONS.has(ext);
+  const useWorker=isSpreadsheet||isDelimited||isPresentation;
   panel.iconPath=vscode.Uri.joinPath(this.context.extensionUri,'resources','icon-small.png');
   // VS Code authorizes descendants of resource roots, not the root URI itself.
   panel.webview.options={enableScripts:true,localResourceRoots:[vscode.Uri.joinPath(this.context.extensionUri,'dist'),...(isPdf?[vscode.Uri.joinPath(doc.uri,'..')]:[])]};
-  if(SQLITE_EXTENSIONS.includes(extensionOf(doc.uri.path))){resolveSqlite(doc.uri,panel);panel.webview.html=html(panel.webview,this.context.extensionUri);return;}
-  let ready=false;let closed=false;let sequence=0;
-  panel.onDidDispose(()=>{closed=true;});
+  if(SQLITE_EXTENSIONS.includes(ext)){resolveSqlite(doc.uri,panel);panel.webview.html=html(panel.webview,this.context.extensionUri);return;}
+  let ready=false;let closed=false;let sequence=0;let activeLoad:CancelToken|undefined;
+  panel.onDidDispose(()=>{closed=true;activeLoad?.abort();activeLoad=undefined;});
   const send=async()=>{
    if(closed||!ready)return;
+   activeLoad?.abort();
+   const token=new CancelToken();
+   activeLoad=token;
    const request=++sequence;
    const name=basename(doc.uri.path);
    const adapter=this.registry.find(name);
    if(!adapter){await panel.webview.postMessage({type:'error',message:`Unsupported format: ${name}`});return;}
+   let stage=`Reading ${name}…`;
+   let loadingShown=false;
+   const loadingTimer=!isPdf?setTimeout(()=>{
+    if(!closed&&!token.aborted&&request===sequence){
+     loadingShown=true;
+     void panel.webview.postMessage({type:'loading',stage,cancellable:useWorker});
+    }
+   },60):undefined;
    try{
     const stat=await vscode.workspace.fs.stat(doc.uri);
+    if(closed||token.aborted||request!==sequence)return;
     const cfg=vscode.workspace.getConfiguration('workspaceViewer');
     previewLimit(stat.size,cfg.get<number>('maxFileMB',25));
     if(isPdf){if(!closed&&request===sequence)await panel.webview.postMessage({type:'pdfOpen',name,resource:String(doc.uri),url:String(panel.webview.asWebviewUri(doc.uri)),defaults:pdfDefaults((key,fallback)=>cfg.get(key,fallback))});return;}
     const data=await vscode.workspace.fs.readFile(doc.uri);
-    const preview=await adapter.parse(data,name,{maxRows:cfg.get('maxRows',1500),maxArchiveEntries:cfg.get('maxArchiveEntries',2000)});
-    if(!closed&&request===sequence)await panel.webview.postMessage({type:'preview',preview:{...preview,resource:String(doc.uri)}});
-   }catch(err){if(!closed&&request===sequence)await panel.webview.postMessage({type:'error',message:err instanceof Error?err.message:String(err)});}
+    if(closed||token.aborted||request!==sequence)return;
+    stage=isPresentation?'Parsing presentation…':(isSpreadsheet||isDelimited)?'Parsing spreadsheet…':'Preparing preview…';
+    if(loadingShown)void panel.webview.postMessage({type:'loading',stage,cancellable:useWorker});
+    const ctx={maxRows:cfg.get('maxRows',1500),maxArchiveEntries:cfg.get('maxArchiveEntries',2000)};
+    const parseTask=async()=>{
+     if(useWorker){
+      const workerResult=parseInWorker(isPresentation?'presentation':'spreadsheet',data,name,ctx,token);
+      if(workerResult)return workerResult;
+     }
+     return adapter.parse(data,name,ctx);
+    };
+    const preview=typeof vscode.window.withProgress==='function'&&vscode.ProgressLocation
+     ?await vscode.window.withProgress({location:vscode.ProgressLocation.Window,title:`Workspace Viewer: ${stage}`},parseTask)
+     :await parseTask();
+    if(!closed&&!token.aborted&&request===sequence)await panel.webview.postMessage({type:'preview',preview:{...preview,resource:String(doc.uri)}});
+   }catch(err){
+    if(err instanceof ParseCancelledError||token.aborted){
+     if(!closed&&request===sequence)await panel.webview.postMessage({type:'cancelled',message:'Preview loading cancelled.'});
+    }else if(!closed&&request===sequence){
+     await panel.webview.postMessage({type:'error',message:err instanceof Error?err.message:String(err)});
+    }
+   }finally{
+    if(loadingTimer)clearTimeout(loadingTimer);
+    if(activeLoad===token)activeLoad=undefined;
+   }
   };
   const dispose=panel.webview.onDidReceiveMessage(async message=>{
    if(message?.type==='ready'){ready=true;await send();}
    if(message?.type==='reload')await send();
+   if(message?.type==='cancelLoad'){
+    activeLoad?.abort();activeLoad=undefined;
+    if(!closed)await panel.webview.postMessage({type:'cancelled',message:'Preview loading cancelled.'});
+    return;
+   }
+   if(message?.type==='reopenAsText'&&!closed){
+    await vscode.commands.executeCommand('vscode.openWith',doc.uri,'default',panel.viewColumn);
+    return;
+   }
    if(isDocx&&!closed){
     try{
      if(message?.type==='docxLink'&&typeof message.url==='string'&&message.url.length<8192&&/^(https?:\/\/|mailto:)/i.test(message.url))await vscode.env.openExternal(vscode.Uri.parse(message.url));
@@ -118,7 +167,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
    }
   });
   panel.onDidDispose(()=>dispose.dispose());
-  if(isPdf||isPresentation||isDocx||isSpreadsheet){
+  if(isPdf||isPresentation||isDocx||isSpreadsheet||isDelimited){
    // RelativePattern supports remote/virtual workspaces and treats file names
    // containing glob characters literally by filtering events by URI.
    const watcher=vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.joinPath(doc.uri,'..'),'*'));
@@ -130,7 +179,7 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
    };
    const subscriptions=[watcher,watcher.onDidChange(changed),watcher.onDidCreate(changed),watcher.onDidDelete(changed)];
    const settings=vscode.workspace.onDidChangeConfiguration(event=>{
-    if((isPdf&&event.affectsConfiguration('workspaceViewer.pdf'))||(isSpreadsheet&&event.affectsConfiguration('workspaceViewer.maxRows')))void send();
+    if((isPdf&&event.affectsConfiguration('workspaceViewer.pdf'))||((isSpreadsheet||isDelimited)&&event.affectsConfiguration('workspaceViewer.maxRows')))void send();
    });
    panel.onDidDispose(()=>{clearTimeout(timer);settings.dispose();subscriptions.forEach(item=>item.dispose());});
   }
@@ -139,12 +188,15 @@ class Provider implements vscode.CustomReadonlyEditorProvider<Document>{
 }
 export function activate(context:vscode.ExtensionContext){
  const registry=createRegistry();
- context.subscriptions.push(vscode.window.registerCustomEditorProvider(VIEW,new Provider(context),{supportsMultipleEditorsPerDocument:true,webviewOptions:{retainContextWhenHidden:true}}));
+ const provider=new Provider(context);
+ context.subscriptions.push(vscode.window.registerCustomEditorProvider(VIEW,provider,{supportsMultipleEditorsPerDocument:true,webviewOptions:{retainContextWhenHidden:true}}));
+ context.subscriptions.push(vscode.window.registerCustomEditorProvider(DELIMITED_VIEW,provider,{supportsMultipleEditorsPerDocument:true,webviewOptions:{retainContextWhenHidden:true}}));
  context.subscriptions.push(vscode.commands.registerCommand('workspaceViewer.openPreview',async(uri?:vscode.Uri)=>{
   const target=uri??vscode.window.activeTextEditor?.document.uri;
   if(!target){vscode.window.showInformationMessage('Right-click a supported file and choose Workspace Viewer: Open Preview.');return;}
   if(!registry.find(basename(target.path))&& !target.path.toLowerCase().endsWith('.pdf')){vscode.window.showWarningMessage(`Workspace Viewer cannot preview ${basename(target.path)} yet.`);return;}
-  await vscode.commands.executeCommand('vscode.openWith',target,VIEW);
+  const viewType=DELIMITED_EXTENSIONS.has(extensionOf(target.path))?DELIMITED_VIEW:VIEW;
+  await vscode.commands.executeCommand('vscode.openWith',target,viewType);
  }));
 }
 export function deactivate(){}

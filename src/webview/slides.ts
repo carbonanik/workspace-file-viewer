@@ -104,12 +104,13 @@ export function createSlideSvg(deck:Presentation,slide:PresentationSlide,link?:(
 }
 interface Api {postMessage(message:unknown):void;getState?():unknown;setState?(state:unknown):void}
 interface ViewState {resource?:string;slide?:number;zoom?:number;sidebar?:boolean;notes?:boolean;text?:boolean}
-type ToolbarIcon='slides'|'previous'|'next'|'zoom-out'|'fit'|'zoom-in'|'notes'|'text'|'save'|'copy'|'present'|'exit';
+type ToolbarIcon='slides'|'previous'|'next'|'zoom-out'|'fit'|'zoom-in'|'notes'|'text'|'save'|'copy'|'present'|'exit'|'reopen';
 function toolbarIcon(name:ToolbarIcon):HTMLElement|SVGSVGElement {
- if(name==='fit'||name==='copy'){
+ if(name==='fit'||name==='copy'||name==='reopen'){
   const icon=svg('svg',{viewBox:'0 0 16 16',class:'ppt-icon','aria-hidden':'true',focusable:'false',fill:'none',stroke:'currentColor','stroke-width':1.25,'stroke-linecap':'round','stroke-linejoin':'round'});
   if(name==='fit')icon.append(svg('path',{d:'M5 2H2v3m9-3h3v3M2 11v3h3m9-3v3h-3'}),svg('rect',{x:4.5,y:5,width:7,height:6,rx:.5}));
-  else icon.append(svg('rect',{x:5.5,y:5.5,width:8,height:8,rx:1}),svg('path',{d:'M10.5 3.5v-1h-8v8h1'}));
+  else if(name==='copy')icon.append(svg('rect',{x:5.5,y:5.5,width:8,height:8,rx:1}),svg('path',{d:'M10.5 3.5v-1h-8v8h1'}));
+  else icon.append(svg('path',{d:'M3.5 2.5h6.5l3 3v8h-9.5z M9.5 2.5v3.5h3 M5.5 8.5h5 M5.5 11h3.5'}));
   return icon;
  }
  const icon=element('span',`ppt-icon ppt-icon-${name}`);icon.setAttribute('aria-hidden','true');return icon;
@@ -131,7 +132,7 @@ export function renderSlides(body:HTMLElement,presentation:Presentation|undefine
  const zoomLabel=element('span','ppt-zoom-value');zoomLabel.setAttribute('aria-label','Zoom level');controls.append(zoomLabel);
  button('Zoom in','zoom-in',()=>setZoom((zoom||fitScale())*1.2),'Zoom in (Ctrl++)');
  const notesButton=button('Notes','notes',()=>{notes=!notes;update();},'Show or hide speaker notes');const textButton=button('Text','text',()=>{textMode=!textMode;update();},'Show or hide extracted slide text');
- const exportButton=button('Save PNG','save',()=>{void exportPng(false);},'Save current slide as PNG');const copyButton=button('Copy PNG','copy',()=>{void exportPng(true);},'Copy current slide as PNG');controls.append(status);
+ const exportButton=button('Save PNG','save',()=>{void exportPng(false);},'Save current slide as PNG');const copyButton=button('Copy PNG','copy',()=>{void exportPng(true);},'Copy current slide as PNG');button('Open as Text','reopen',()=>api.postMessage({type:'reopenAsText'}),'Reopen file with VS Code default editor');controls.append(status);
  let presenting=false,nativePresentation=false;
  const presentButton=button('Present','present',()=>{void startPresentation();},'Present current slide fullscreen');
  const presentationControls=element('nav','ppt-presentation-controls');presentationControls.hidden=true;presentationControls.setAttribute('aria-label','Presentation controls');

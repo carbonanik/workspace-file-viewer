@@ -11,7 +11,7 @@ let dispose:(()=>void)|undefined;
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',text?:string){const node=document.createElement(tag);node.className=cls;if(text!==undefined)node.textContent=text;return node;}
 function button(label:string,run:()=>void,icon?:string){const b=el('button','docx-button',icon?undefined:label);b.type='button';b.title=label;b.setAttribute('aria-label',label);if(icon){const i=el('span',`docx-icon docx-icon-${icon}`);i.setAttribute('aria-hidden','true');b.append(i);}b.onclick=run;return b;}
 function labelControl(label:string,control:HTMLElement){const node=el('label','docx-control');node.append(document.createTextNode(label),control);return node;}
-function showError(message:string){dispose?.();dispose=undefined;app.replaceChildren(el('div','docx-error',message));}
+function showError(message:string){dispose?.();dispose=undefined;const box=el('div','docx-error',message);box.setAttribute('role','alert');const actions=el('div','docx-error-actions');actions.append(button('Retry',()=>vscode.postMessage({type:'reload'})),button('Open as Text',()=>vscode.postMessage({type:'reopenAsText'})));box.append(actions);app.replaceChildren(box);}
 function showPreview(preview:Preview){
  dispose?.();app.replaceChildren();
  const old=vscode.getState() as Partial<ViewState>|null;
@@ -47,7 +47,7 @@ function showPreview(preview:Preview){
  const previous=button('Previous page',()=>goTo(currentPage-1),'previous'),next=button('Next page',()=>goTo(currentPage+1),'next');
  const changes=el('input');changes.type='checkbox';changes.checked=state.changes;
  const changesControl=labelControl('Show changes',changes);changesControl.hidden=true;
- toolbar.append(outline,comments,info,title,previous,pageInput,total,next,button('Zoom out',()=>stepZoom(-.25),'minus'),zoom,button('Zoom in',()=>stepZoom(.25),'plus'),button('Find',openSearch,'find'),changesControl,button('Save a copy',()=>vscode.postMessage({type:'docxSaveCopy'}),'save'),button('Reload document',()=>vscode.postMessage({type:'reload'}),'reload'));
+ toolbar.append(outline,comments,info,title,previous,pageInput,total,next,button('Zoom out',()=>stepZoom(-.25),'minus'),zoom,button('Zoom in',()=>stepZoom(.25),'plus'),button('Find',openSearch,'find'),changesControl,button('Save a copy',()=>vscode.postMessage({type:'docxSaveCopy'}),'save'),button('Reload document',()=>vscode.postMessage({type:'reload'}),'reload'),button('Open as Text',()=>vscode.postMessage({type:'reopenAsText'}),'text'));
  content.append(panel,stage);layout.append(toolbar,searchBar,content,status);app.append(layout);
  function applyZoom(){
   if(!frameDoc||!pages.length)return;

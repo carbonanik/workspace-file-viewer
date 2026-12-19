@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import {checkZipDeclaredBudget,readZipEntryBounded} from '../core/zipBudget';
 
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const WP='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
@@ -86,11 +87,17 @@ export async function prepareDocx(data:Uint8Array):Promise<PreparedDocx>{
  let zip:JSZip;
  try{zip=await JSZip.loadAsync(data);}catch{throw new Error('Cannot open this DOCX. It may be damaged, encrypted, or not a DOCX file.');}
  if(!zip.file('word/document.xml'))throw new Error('This file does not contain a Word document.');
- if(Object.keys(zip.files).length>10000)throw new Error('This document contains too many package entries to preview.');
+ checkZipDeclaredBudget(zip,{label:'Document'});
+ const budget={expanded:0};
+ const decoder=new TextDecoder('utf-8');
+ const readXmlText=async(path:string,limit=16*1024*1024)=>{
+  const bytes=await readZipEntryBounded(zip.file(path)!,budget,{maxPartBytes:limit,label:'Document'});
+  return decoder.decode(bytes);
+ };
  const result:PreparedDocx={bytes:data,headings:[],comments:[],images:[],properties:[],changes:0};
  const xmlFiles=new Map<string,XMLDocument>();
  const paths=Object.keys(zip.files).filter(path=>/^word\/(document|styles|numbering|header\d*|footer\d*|comments|footnotes|endnotes)\.xml$/.test(path)||path==='docProps/core.xml');
- for(const path of paths){const text=await zip.file(path)!.async('string');if(text.length>16*1024*1024)throw new Error('A document XML part exceeds the 16 MB rendering limit.');xmlFiles.set(path,parseXml(text));}
+ for(const path of paths){const text=await readXmlText(path);xmlFiles.set(path,parseXml(text));}
  const styles=xmlFiles.get('word/styles.xml');
  const outlineLevels=new Map<string,number>();
  if(styles){
@@ -123,7 +130,7 @@ export async function prepareDocx(data:Uint8Array):Promise<PreparedDocx>{
  // Block external media and unsafe relationship schemes. Approved hyperlinks
  // are intercepted by the viewer and opened through VS Code's host API.
  for(const path of Object.keys(zip.files).filter(p=>p.endsWith('.rels'))){
-  const xml=parseXml(await zip.file(path)!.async('string'));
+  const xml=parseXml(await readXmlText(path));
   for(const rel of Array.from(xml.documentElement.children))if(rel.getAttribute('TargetMode')==='External'){
    if(!rel.getAttribute('Type')?.endsWith('/hyperlink')||! /^(https?:\/\/|mailto:)/i.test(rel.getAttribute('Target')??''))rel.setAttribute('Target','');
   }

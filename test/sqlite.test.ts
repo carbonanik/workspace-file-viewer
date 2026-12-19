@@ -19,7 +19,10 @@ async function snapshot(path:string,fn:(db:SqliteDatabase)=>Promise<void>){const
 test('SQLite extensions use the existing registry and editor selector',async()=>{
  const registry=createRegistry();const manifest=JSON.parse(await readFile('package.json','utf8'));
  for(const ext of ['sqlite','sqlite3','db','db3']){assert.ok(registry.find(`database.${ext.toUpperCase()}`));assert.ok(manifest.contributes.customEditors[0].selector.some((s:any)=>s.filenamePattern===`*.${ext}`));}
- assert.equal(manifest.contributes.customEditors.length,1);
+ assert.equal(manifest.contributes.customEditors.length,2);
+ assert.equal(manifest.contributes.customEditors[0].priority,'default');
+ assert.equal(manifest.contributes.customEditors[1].priority,'option');
+ assert.deepEqual(manifest.contributes.customEditors[1].selector.map((s:any)=>s.filenamePattern),['*.csv','*.tsv']);
 });
 test('file-backed queries paginate, sort, search and filter the entire table and protect identifiers',async()=>fixture(async(path,_dir,writer)=>{
  writer.exec('CREATE TABLE records(id INTEGER PRIMARY KEY, name TEXT, amount REAL); CREATE TABLE empty(id INTEGER PRIMARY KEY);');

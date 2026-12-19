@@ -1,12 +1,30 @@
 {
   "name": "workspace-file-viewer",
-  "displayName": "Workspace File Viewer",
+  "displayName": "Workspace File Viewer — PDF, Excel, Word, PowerPoint & SQLite",
   "icon": "resources/icon.png",
-  "description": "Read-only previews of office, data, archive, email, calendar, TrueType font and SQLite files inside VS Code.",
+  "description": "Preview PDFs, spreadsheets, Word documents, PowerPoint presentations, SQLite databases, archives, fonts and more directly inside VS Code. Local processing, no uploads, no telemetry.",
   "version": "0.2.0",
   "publisher": "local-dev",
   "private": true,
   "license": "MIT",
+  "keywords": [
+    "pdf",
+    "excel",
+    "xlsx",
+    "csv",
+    "word",
+    "docx",
+    "powerpoint",
+    "pptx",
+    "sqlite",
+    "zip",
+    "preview",
+    "viewer"
+  ],
+  "galleryBanner": {
+    "color": "#0f223a",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.96.0"
   },
@@ -18,6 +36,7 @@
   "main": "./dist/extension.js",
   "activationEvents": [
     "onCustomEditor:workspaceViewer.preview",
+    "onCustomEditor:workspaceViewer.delimitedPreview",
     "onCommand:workspaceViewer.openPreview"
   ],
   "contributes": {
@@ -32,6 +51,7 @@
       "explorer/context": [
         {
           "command": "workspaceViewer.openPreview",
+          "when": "resourceExtname =~ /^\\.(pdf|ttf|csv|tsv|xlsx|xls|xlsm|docx|pptx|ppsx|pptm|ppsm|potx|potm|zip|eml|ics|sqlite|sqlite3|db|db3)$/i",
           "group": "navigation@9"
         }
       ]
@@ -49,12 +69,6 @@
           },
           {
             "filenamePattern": "*.TTF"
-          },
-          {
-            "filenamePattern": "*.csv"
-          },
-          {
-            "filenamePattern": "*.tsv"
           },
           {
             "filenamePattern": "*.xlsx"
@@ -109,6 +123,19 @@
           }
         ],
         "priority": "default"
+      },
+      {
+        "viewType": "workspaceViewer.delimitedPreview",
+        "displayName": "Workspace File Viewer (Table Preview)",
+        "selector": [
+          {
+            "filenamePattern": "*.csv"
+          },
+          {
+            "filenamePattern": "*.tsv"
+          }
+        ],
+        "priority": "option"
       }
     ],
     "configuration": {
@@ -120,6 +147,13 @@
           "minimum": 1,
           "maximum": 200,
           "description": "Maximum file size to load into a preview (MB)."
+        },
+        "workspaceViewer.sqlite.maxFileMB": {
+          "type": "number",
+          "default": 100,
+          "minimum": 1,
+          "maximum": 1024,
+          "description": "Maximum SQLite database (including WAL) size to snapshot for preview (MB)."
         },
         "workspaceViewer.maxRows": {
           "type": "number",
@@ -163,14 +197,13 @@
   },
   "dependencies": {
     "docx-preview": "0.4.1",
-    "exceljs": "^4.4.0",
     "fast-xml-parser": "^5.12.1",
     "jszip": "^3.10.1",
     "node-sqlite3-wasm": "0.8.61",
     "papaparse": "^5.5.3",
-    "pdfjs-dist": "5.7.284",
+    "pdfjs-dist": "6.5.438",
     "postal-mime": "^2.7.2",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

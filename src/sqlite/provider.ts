@@ -3,6 +3,7 @@ import {basename,resolve} from 'node:path';
 import {stat,realpath} from 'node:fs/promises';
 import {SqliteClient} from './client';
 import {validateQuery} from '../core/sqlite';
+import {previewLimit} from '../core/types';
 import type {SqliteMetadata,SqlitePage,SqliteCell} from '../core/sqlite';
 
 export function resolveSqlite(uri:vscode.Uri,panel:vscode.WebviewPanel):void {
@@ -13,6 +14,10 @@ export function resolveSqlite(uri:vscode.Uri,panel:vscode.WebviewPanel):void {
   post({type:'sqliteLoading'});
   try{
    if(uri.scheme!=='file'&&uri.scheme!=='vscode-remote')throw new Error('SQLite requires a filesystem-backed file. Open the database in a local, SSH, WSL, or container workspace. Virtual filesystem providers are not supported.');
+   const maxMB=vscode.workspace.getConfiguration?.('workspaceViewer').get<number>('sqlite.maxFileMB',100)??100;
+   const dbStat=await stat(uri.fsPath);
+   const walStat=await stat(uri.fsPath+'-wal').catch(()=>undefined);
+   previewLimit(dbStat.size+(walStat?.size??0),maxMB,'workspaceViewer.sqlite.maxFileMB');
    const next=await SqliteClient.create(uri.fsPath);
    if(closed||generation!==current){await next.dispose();return;}client=next;
    const result=await next.request<SqliteMetadata>('open');
@@ -27,6 +32,7 @@ export function resolveSqlite(uri:vscode.Uri,panel:vscode.WebviewPanel):void {
  const receive=panel.webview.onDidReceiveMessage(async message=>{
   if(closed)return;
   if(message?.type==='ready'||message?.type==='reload'){void open();return;}
+  if(message?.type==='reopenAsText'){void vscode.commands?.executeCommand('vscode.openWith',uri,'default',panel.viewColumn);return;}
   if(!['sqlitePage','sqliteCell','sqliteExport','sqliteCopy'].includes(message?.type))return;
   const active=client;const current=generation;const id=message.id;
   try{
@@ -65,6 +71,7 @@ export function resolveSqlite(uri:vscode.Uri,panel:vscode.WebviewPanel):void {
  const watcher=vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.joinPath(uri,'..'),'*'));
  let timer:ReturnType<typeof setTimeout>|undefined;
  const changed=(file:vscode.Uri)=>{if(![String(uri),String(uri)+'-wal',String(uri)+'-shm',String(uri)+'-journal'].includes(String(file)))return;clearTimeout(timer);timer=setTimeout(()=>post({type:'sqliteChanged'}),200);};
- const subscriptions=[watcher,watcher.onDidChange(changed),watcher.onDidCreate(changed),watcher.onDidDelete(changed),receive];
+ const settings=vscode.workspace.onDidChangeConfiguration?.(event=>{if(event.affectsConfiguration('workspaceViewer.sqlite'))void open();});
+ const subscriptions=[watcher,watcher.onDidChange(changed),watcher.onDidCreate(changed),watcher.onDidDelete(changed),receive,...(settings?[settings]:[])];
  panel.onDidDispose(()=>{closed=true;generation++;clearTimeout(timer);subscriptions.forEach(s=>s.dispose());void client?.dispose();});
 }
