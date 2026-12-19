@@ -2,9 +2,10 @@
 
 All notable changes to **Workspace File Viewer** are documented in this file.
 
-## [Unreleased] — `0.3.0` Pre-Release Preparation
+## [0.3.0] — 2026-12-19
 
 ### Added
+- **Project homepage & GitHub community setup**: added static GitHub Pages site (`docs/`), structured Bug Report and Feature Request issue forms, GitHub Discussions Q&A routing, and `carbonanik` Marketplace publisher metadata (`repository`, `homepage`, `bugs`, `qna`).
 - **Open as Text** action across all viewers (spreadsheets, Word, PowerPoint, SQLite, archives, email, calendar, TrueType fonts, delimited tables, and PDF).
 - **Cancellable worker parsing & loading status** for spreadsheets (`.xlsx`, `.xls`, `.xlsm`, `.csv`, `.tsv`) and presentations (`.pptx`, `.ppsx`, `.pptm`, `.ppsm`, `.potx`, `.potm`) with a **Cancel** button and VS Code status progress indicator.
 - **Configurable SQLite snapshot size guard** (`workspaceViewer.sqlite.maxFileMB`, default `100` MB) checking database + WAL sizes before snapshotting.
