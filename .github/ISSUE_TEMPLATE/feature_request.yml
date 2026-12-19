@@ -1,0 +1,27 @@
+name: Feature Request
+description: Suggest a new file format, viewer control, or usability improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature summary
+      description: What would you like Workspace File Viewer to do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case / motivation
+      description: Why would this be helpful in your workflow?
+    validations:
+      required: false
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context
+      description: Examples, format specs, or privacy/performance considerations.
+    validations:
+      required: false

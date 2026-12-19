@@ -2,6 +2,7 @@ src/**
 test/**
 .vscode/**
 .github/**
+docs/**
 *.md
 !CHANGELOG.md
 scripts/**

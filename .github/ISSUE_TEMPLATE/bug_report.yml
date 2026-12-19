@@ -1,0 +1,79 @@
+name: Bug Report
+description: Report a rendering issue, crash, or unexpected behavior in Workspace File Viewer.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! For general questions or setup help, please use [GitHub Discussions (Q&A)](https://github.com/carbonanik/workspace-file-viewer/discussions).
+        **Privacy note:** Do not attach confidential documents — share a minimal synthetic file if possible.
+
+  - type: dropdown
+    id: format
+    attributes:
+      label: File Format
+      options:
+        - PDF (.pdf)
+        - Excel / Spreadsheet (.xlsx, .xls, .xlsm)
+        - CSV / TSV (.csv, .tsv)
+        - Word (.docx)
+        - PowerPoint (.pptx, .ppsx, .pptm, .ppsm, .potx, .potm)
+        - SQLite (.sqlite, .sqlite3, .db, .db3)
+        - ZIP Archive (.zip)
+        - TrueType Font (.ttf)
+        - Email (.eml)
+        - Calendar (.ics)
+        - Other / Host integration
+    validations:
+      required: true
+
+  - type: input
+    id: extension-version
+    attributes:
+      label: Extension Version
+      placeholder: e.g. 0.2.0
+    validations:
+      required: true
+
+  - type: input
+    id: vscode-version
+    attributes:
+      label: VS Code Version
+      placeholder: e.g. 1.96.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Linux
+        - Windows
+        - macOS
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clearly describe the bug and steps to reproduce it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or console logs
+      description: Paste any relevant errors from the preview banner or VS Code Developer Tools (`Help > Toggle Developer Tools`).
+      render: text
+    validations:
+      required: false

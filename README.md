@@ -63,9 +63,11 @@ To make table preview the default for CSV/TSV in your settings:
 - **Isolated workers**: SQLite queries, spreadsheets, and PowerPoint parsing run in isolated worker threads with cancellable loading states and decompressed size limits.
 - **SQLite snapshots**: Opening a `.sqlite` / `.db` file copies the database and replays committed `-wal` frames into a private temporary snapshot directory (`os.tmpdir()`), leaving the original database and sidecars untouched.
 
-## Documentation & Contributing
+## Documentation, Support & Contributing
 
-- PowerPoint rendering architecture & fidelity notes: [PowerPoint Viewer Analysis](docs/pptx-viewer-analysis.md)
+- Project homepage: [Workspace File Viewer](https://carbonanik.github.io/workspace-file-viewer/)
+- Bug reports & feature requests: [GitHub Issues](https://github.com/carbonanik/workspace-file-viewer/issues)
+- Questions & Q&A: [GitHub Discussions](https://github.com/carbonanik/workspace-file-viewer/discussions)
 - Building from source, tests, and contributor guide: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Release history: [CHANGELOG.md](CHANGELOG.md)
 - License: [MIT](LICENSE)

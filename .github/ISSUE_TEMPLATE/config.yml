@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Q&A & Discussions
+    url: https://github.com/carbonanik/workspace-file-viewer/discussions
+    about: Ask questions, share tips, or discuss ideas with the community.
+  - name: Project Homepage & Documentation
+    url: https://carbonanik.github.io/workspace-file-viewer/
+    about: Browse supported formats, usage instructions, settings, and privacy details.
